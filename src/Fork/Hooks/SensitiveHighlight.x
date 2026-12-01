@@ -420,17 +420,9 @@ static BOOL AuthorIsMarked(NSArray* objects) {
     return NO;
 }
 
-// Any mark the post a view model shows carries (for a retweet, its
-// original): what the highlight sees, and its author's sensitive account.
-// For the registered places (SensitiveWarnings.x), where every such post
-// gets X's warning. Read as X says it.
-BOOL BHTViewModelCarriesSensitiveMark(id viewModel) {
-    if (!viewModel) {
-        return NO;
-    }
-    if (FlagsForViewModel(viewModel) & BHTSensitiveFlagged) {
-        return YES;
-    }
+// The post a view model shows (for a retweet, its original) is by an account
+// X marks as sensitive. Read as X says it.
+static BOOL ViewModelAuthorIsMarked(id viewModel) {
     BOOL wasReading = BHTReadingRawSensitivity;
     BHTReadingRawSensitivity = YES;
     NSArray* objects = ObjectsLinkedFrom(viewModel);
@@ -438,6 +430,27 @@ BOOL BHTViewModelCarriesSensitiveMark(id viewModel) {
     BOOL marked = AuthorIsMarked(original ? ObjectsLinkedFrom(original) : objects);
     BHTReadingRawSensitivity = wasReading;
     return marked;
+}
+
+// Flags of the post a view model shows, its author's sensitive account
+// included: an account X marks as sensitive has its media warned about as a
+// whole (on the web, and in the app for viewers who don't display sensitive
+// media), while for a viewer who does, its posts may come with no mark of
+// their own.
+static BHTSensitiveFlags FlagsWithAuthorForViewModel(id viewModel) {
+    BHTSensitiveFlags flags = FlagsForViewModel(viewModel);
+    if (!(flags & BHTSensitiveFlagged) && ViewModelAuthorIsMarked(viewModel)) {
+        flags |= BHTSensitiveFlagged;
+    }
+    return flags;
+}
+
+// Any mark the post a view model shows carries (for a retweet, its
+// original), its author's sensitive account included, as the highlight sees
+// it. For the registered places (SensitiveWarnings.x), where every such post
+// gets X's warning. Read as X says it.
+BOOL BHTViewModelCarriesSensitiveMark(id viewModel) {
+    return viewModel && (FlagsWithAuthorForViewModel(viewModel) & BHTSensitiveFlagged);
 }
 
 // The kinds of sensitive content the post a view model shows carries, as
@@ -508,7 +521,7 @@ static BHTSensitiveVerdict VerdictForStatusView(UIView* statusView) {
     if (!viewModel) {
         return BHTSensitiveVerdictUnknown;
     }
-    return VerdictForFlags(FlagsForViewModel(viewModel));
+    return VerdictForFlags(FlagsWithAuthorForViewModel(viewModel));
 }
 
 // MARK: - Drawing
