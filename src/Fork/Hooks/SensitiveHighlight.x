@@ -266,16 +266,21 @@ static BOOL IsPostModel(id object) {
     return statusClass && [object isKindOfClass:statusClass];
 }
 
-// That warning when it's the post's own. X gives a retweet's original the
-// retweet's warning (put there for the retweeter's account on everything it
-// posts): building the retweet (-[TFNTwitterStatus initWithStatusBundle:]),
-// replaced only with a warning the original came with, and again when a
-// timeline hands the posts their warnings, as a fresh object each time. So
-// whether the original came with a warning of its own is recorded as X
-// builds the retweet, from the original's own data (its bundle). Without a
-// record: not its own when it's its retweet's (the same object, or an equal
-// one over a retweet carrying the retweeter's mark). Read from the ivars,
-// past the warning hooks.
+// That warning when it's about the post itself. X gives a retweet's
+// original the retweet's warning: building the retweet
+// (-[TFNTwitterStatus initWithStatusBundle:]), replaced only with a warning
+// the original came with, and again when a timeline hands the posts their
+// warnings, as a fresh object each time. Whether the original came with a
+// warning of its own is recorded as X builds the retweet, from the
+// original's own data (its bundle); without a record, an original holding
+// its retweet's warning (the same object or an equal one) has it copied.
+//
+// A copied warning is still about the post when the retweet carries no mark
+// of its retweeter: the server often sends a sensitive post's warning with
+// the retweet only, not with the original inside it. Only a retweet from a
+// marked account (its own flag, or the retweeter's sensitive account) puts
+// a warning there that may be the account's rather than the post's, and
+// then it doesn't count. Read from the ivars, past the warning hooks.
 static const void* OwnInterstitialRecordKey = &OwnInterstitialRecordKey;
 
 // The retweet carries its author's mark: its own flag, or the retweeter's
@@ -308,14 +313,12 @@ static id OwnInterstitial(id post) {
         return interstitial;
     }
     NSNumber* record = objc_getAssociatedObject(post, OwnInterstitialRecordKey);
-    if (record) {
-        return record.boolValue ? interstitial : nil;
-    }
     id outer = objectIvar(retweet, "_imageInterstitial");
-    if (outer == interstitial || (outer && [outer isEqual:interstitial] && RetweetCarriesRetweeterMark(retweet))) {
-        return nil;
+    BOOL copied = record ? !record.boolValue : (outer == interstitial || (outer && [outer isEqual:interstitial]));
+    if (!copied) {
+        return interstitial;
     }
-    return interstitial;
+    return RetweetCarriesRetweeterMark(retweet) ? nil : interstitial;
 }
 
 // Debug readout (SensitiveWarnings.x): what the original's warning is made of.
