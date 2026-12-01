@@ -157,6 +157,7 @@ static BOOL ItemIsRetweet(id viewModel) {
     return YES;
 }
 
+// NFB-FORK BEGIN: replies to other people in the home timeline (hide_followed_replies).
 // MARK: - Replies in the home timeline
 
 // A reply to someone else: the posts a followed account sends into other
@@ -283,6 +284,7 @@ static NSSet<NSString*>* ConversationModulesWithHiddenReplies(NSArray* sections)
     }
     return modules;
 }
+// NFB-FORK END
 
 
 static BOOL ItemIsAITweet(id viewModel) {
@@ -365,6 +367,7 @@ static BOOL BHShouldHideVerifiedItem(id viewModel, BHTimelineFilterContext* cont
     return YES;
 }
 
+// NFB-FORK BEGIN: NG words (Fork/Core/BHTNGWords). Uses this file's item helpers.
 // MARK: - NG words
 
 // The return type of a real (not forwarded) zero-argument method, or 0. The
@@ -458,6 +461,7 @@ static BOOL ItemMatchesNGWords(id viewModel, BHTimelineFilterContext* context) {
     NSString* text = ItemSearchableText(viewModel);
     return text.length > 0 && [BHTNGWords matchInText:text] != nil;
 }
+// NFB-FORK END
 
 
 static BOOL ShouldHideTimelineItem(id item, BHTimelineFilterContext* context) {
@@ -468,6 +472,7 @@ static BOOL ShouldHideTimelineItem(id item, BHTimelineFilterContext* context) {
         return YES;
     }
 
+    // NFB-FORK: NG words and followed replies.
     if (context.hideNGWords && viewModel && ItemMatchesNGWords(viewModel, context)) {
         return YES;
     }
@@ -769,7 +774,8 @@ NSArray* FilteredTimelineSections(TFNItemsDataViewController* dataViewController
 
     [context resolveConversationLookupsInSections:sections];
     NSCache<NSString*, NSNumber*>* verdicts = TimelineVerdictCacheForContext(context);
-    // Depends on the other items in this update, so it isn't memoized.
+    // NFB-FORK: followed replies. Depends on the other items in this update,
+    // so it isn't memoized.
     NSSet<NSString*>* hiddenModules =
         context.hideReplies ? ConversationModulesWithHiddenReplies(sections) : nil;
     NSSet<NSNumber*>* answeredPosts =
@@ -790,6 +796,7 @@ NSArray* FilteredTimelineSections(TFNItemsDataViewController* dataViewController
         NSMutableIndexSet* removed = [NSMutableIndexSet indexSet];
 
         for (NSUInteger i = 0; i < items.count; i++) {
+            // NFB-FORK: followed replies.
             if (hiddenModules.count > 0) {
                 NSString* module = ConversationModuleKey(unwrapDataViewItem(items[i]));
                 if (module && [hiddenModules containsObject:module]) {

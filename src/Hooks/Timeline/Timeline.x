@@ -93,6 +93,7 @@
                            !inPostInteractions && !openedTweetFromProfile;
     context.hideAITweets = [BHTSettings boolForKey:@"hide_ai_tweets"] && !openedTweetFromProfile;
     context.hidePaidTweets = [BHTSettings boolForKey:@"hide_paid_tweets"] && !openedTweetFromProfile;
+    // NFB-FORK: NG words and followed replies.
     // Everywhere posts are served up (home, lists, search, replies), but not
     // on a profile someone opened on purpose, in edit history or in
     // notifications.
@@ -113,7 +114,7 @@
 - (BOOL)shouldFilter {
     return self.hideWhoToFollow || self.hidePrompts || self.hideVerified ||
            self.hideAITweets || self.hidePaidTweets || self.hideQuoteTweets || self.hideRetweets || self.hideBlockedRetweets ||
-           self.hideNGWords || self.hideReplies || self.inConversation;
+           self.hideNGWords || self.hideReplies || self.inConversation;  // NFB-FORK: hideNGWords, hideReplies
 }
 
 - (void)resolveConversationLookupsInSections:(NSArray*)sections {
@@ -146,7 +147,7 @@
            self.inNotifications == other.inNotifications &&
            self.hideAITweets == other.hideAITweets &&
            self.hidePaidTweets == other.hidePaidTweets &&
-           self.hideNGWords == other.hideNGWords &&
+           self.hideNGWords == other.hideNGWords &&  // NFB-FORK: these three lines
            self.hideReplies == other.hideReplies &&
            self.ngWordsGeneration == other.ngWordsGeneration &&
            (self.authorRepliedToUserIDs == other.authorRepliedToUserIDs ||

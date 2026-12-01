@@ -12,8 +12,6 @@ NSURL* DestinationForLink(NSURL* url, NSURL* expandedURL);
 BOOL IsTrackingParameter(NSString* name, NSString* host);
 NSURL* URLByStrippingTrackingParameters(NSURL* url);
 BOOL ShouldKeepBrowserURLInApp(NSURL* url);
-NSURL* YouTubeAppURL(NSURL* url);
-void OpenURLOutsideApp(NSURL* url);
 NSString* CleanedShareURLString(NSString* urlString);
 NSString* CleanedCopiedTweetURL(NSString* urlString);
 void (*OriginalPasteboardSetString)(id, SEL, NSString*);

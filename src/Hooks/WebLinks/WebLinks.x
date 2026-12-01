@@ -1,4 +1,5 @@
 #import "WebLinks.h"
+#import "Fork/Hooks/YouTubeLinks.h"  // NFB-FORK
 
 // Every tapped link (Tweet text, link cards, profile bios) funnels into this one
 // builder, which decides between the in-app browser, Safari and
@@ -180,7 +181,7 @@
         return %orig;
     }
 
-    OpenURLOutsideApp(url);
+    OpenURLOutsideApp(url);  // NFB-FORK: YouTube links to the YouTube app
 
     if (completion) {
         completion();
@@ -203,7 +204,7 @@
         return %orig;
     }
 
-    OpenURLOutsideApp(url);
+    OpenURLOutsideApp(url);  // NFB-FORK: YouTube links to the YouTube app
     [self dismissViewControllerAnimated:NO completion:nil];
 }
 
