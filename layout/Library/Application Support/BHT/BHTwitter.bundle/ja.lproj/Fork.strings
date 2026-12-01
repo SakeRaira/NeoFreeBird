@@ -47,6 +47,7 @@
 "SENSITIVE_ZONES_ENTERED_TOAST" = "「%@」の範囲内です";
 "SENSITIVE_ZONES_ENTERED_TOAST_UNNAMED" = "警告を表示する場所の範囲内です";
 "SENSITIVE_ZONES_ENTERED_TOAST_DETAIL" = "センシティブな内容の警告を表示します。";
+"SENSITIVE_ZONES_OVERLAY_EXPLANATION" = "この場所では、センシティブな可能性がある内容に警告を表示しています。";
 "SENSITIVE_ZONES_DEFAULT_NAME" = "場所 %ld";
 "SENSITIVE_ZONES_UNNAMED" = "名前のない場所";
 "SENSITIVE_ZONES_RENAME" = "名前を変更";

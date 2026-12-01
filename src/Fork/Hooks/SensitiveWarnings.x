@@ -38,6 +38,7 @@
 
 BOOL BHTViewModelShowsRetweetOfUnflaggedPost(id viewModel);
 BOOL BHTViewModelCarriesSensitiveMark(id viewModel);
+void BHTViewModelSensitiveKinds(id viewModel, BOOL* adult, BOOL* violence);
 BOOL BHTPostHasOwnInterstitial(id post);
 NSString* BHTOwnInterstitialDebugDescription(id post);
 
@@ -205,6 +206,77 @@ static BOOL ZoneForcesWarningFor(id model) {
     objc_setAssociatedObject(model, ZoneMarkKey, @[@(ZoneMarkGeneration), @(marked)],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return marked;
+}
+
+// Such a post with photos or videos gets X's blurred overlay with its Show
+// button, not the "may contain sensitive content, change settings"
+// tombstone that has no way to see the post: X builds that overlay from
+// the labels on the media, so media without a label of its own is given
+// one while the photo view is set up (as the highlight tells the kind:
+// adult content, violence, or just sensitive), and X's line saying the
+// author labeled it says why it's warned about instead. Posts without
+// media keep the tombstone.
+static __thread __unsafe_unretained id ZoneWarningInUse;
+static __thread BOOL ZoneWarningUsed;
+static const void* ZoneOverlayKey = &ZoneOverlayKey;
+
+// X's own label, made here once for each kind (just sensitive, adult
+// content, violence, both); nil when X's label no longer works this way.
+static id ZoneWarning(BOOL adult, BOOL violence) {
+    static NSArray* warnings;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        Class warningClass = objc_getClass("TFSTwitterSensitiveMediaWarning");
+        if (!warningClass || !class_getInstanceVariable(warningClass, "adultContent") ||
+            !class_getInstanceVariable(warningClass, "graphicViolence") ||
+            !class_getInstanceVariable(warningClass, "other")) {
+            return;
+        }
+        NSMutableArray* made = [NSMutableArray array];
+        for (NSUInteger kinds = 0; kinds < 4; kinds++) {
+            id warning = [[warningClass alloc] init];
+            BOOL madeAdult = (kinds & 1) != 0;
+            BOOL madeViolence = (kinds & 2) != 0;
+            setBoolIvar(warning, "adultContent", madeAdult);
+            setBoolIvar(warning, "graphicViolence", madeViolence);
+            setBoolIvar(warning, "other", !madeAdult && !madeViolence);
+            if (!warning || !BHTSafeBool(warning, @selector(hasAnyWarning))) {
+                return;
+            }
+            [made addObject:warning];
+        }
+        warnings = [made copy];
+    });
+    NSUInteger index = (adult ? 1 : 0) | (violence ? 2 : 0);
+    return index < warnings.count ? warnings[index] : nil;
+}
+
+static id ZoneWarningFor(id viewModel) {
+    BOOL adult = NO;
+    BOOL violence = NO;
+    BOOL wasOwn = ReadingOwnMarks;
+    ReadingOwnMarks = YES;
+    BHTViewModelSensitiveKinds(viewModel, &adult, &violence);
+    ReadingOwnMarks = wasOwn;
+    return ZoneWarning(adult, violence);
+}
+
+// The post has photos or videos (for a retweet, its original's).
+static BOOL ModelShowsMedia(id model) {
+    for (NSUInteger depth = 0; model && depth < 4; depth++) {
+        id media = BHTSafeObject(model, @selector(representedMediaEntities));
+        if ([media isKindOfClass:NSArray.class]) {
+            return [media count] > 0;
+        }
+        model = InnerModel(model);
+    }
+    return NO;
+}
+
+// For a post X should warn about in a place: "possibly sensitive" (X's
+// tombstone) only when it has no media to lay the overlay over.
+static BOOL ZoneWarnsWithTombstone(id model) {
+    return !ModelShowsMedia(model) || !ZoneWarning(NO, NO);
 }
 
 // MARK: - The warnings setting, as viewing reads it
@@ -451,7 +523,7 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
     if (HiddenByOriginalJudgement(self)) {
         return NO;
     }
-    return ZoneForcesWarningFor(self) ? YES : %orig;
+    return ZoneForcesWarningFor(self) ? ZoneWarnsWithTombstone(self) : %orig;
 }
 
 // The raw flag, for a retweet judged by its original only: with warnings
@@ -472,7 +544,7 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
     if (BHTHidesSensitiveWarningFor(self)) {
         return NO;
     }
-    return ZoneForcesWarningFor(self) ? YES : %orig;
+    return ZoneForcesWarningFor(self) ? ZoneWarnsWithTombstone(self) : %orig;
 }
 
 - (BOOL)displaySensitiveContentAppealForAccount:(id)account {
@@ -499,7 +571,7 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
     if (BHTHidesSensitiveWarningFor(self)) {
         return NO;
     }
-    return ZoneForcesWarningFor(self) ? YES : %orig;
+    return ZoneForcesWarningFor(self) ? ZoneWarnsWithTombstone(self) : %orig;
 }
 
 - (BOOL)displaySensitiveContentAppealForAccount:(id)account {
@@ -527,7 +599,7 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
     if (BHTHidesSensitiveWarningFor(self)) {
         return NO;
     }
-    return ZoneForcesWarningFor(self) ? YES : %orig;
+    return ZoneForcesWarningFor(self) ? ZoneWarnsWithTombstone(self) : %orig;
 }
 
 - (BOOL)displaySensitiveContentAppealForAccount:(id)account {
@@ -548,7 +620,7 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
     if (BHTHidesSensitiveWarningFor(self)) {
         return NO;
     }
-    return ZoneForcesWarningFor(self) ? YES : %orig;
+    return ZoneForcesWarningFor(self) ? ZoneWarnsWithTombstone(self) : %orig;
 }
 
 %end
@@ -636,6 +708,16 @@ static NSHashTable<HFSensitiveTweetBlurredInterstitialView*>* SensitiveMediaOver
     BHTUpdateSensitiveOverlayDebug(self);
 }
 
+- (void)setViewModel:(id)viewModel {
+    %orig;
+    if (viewModel && objc_getAssociatedObject(viewModel, ZoneOverlayKey)) {
+        UILabel* explanation = objectIvar(self, "$__lazy_storage_$_explanationLabel");
+        if ([explanation isKindOfClass:UILabel.class]) {
+            explanation.text = [[BHTBundle sharedBundle] localizedStringForKey:@"SENSITIVE_ZONES_OVERLAY_EXPLANATION"];
+        }
+    }
+}
+
 - (void)setBlurViewIsHidden:(BOOL)hidden {
     %orig;
     UpdateJudgedOverlayButton(self);
@@ -658,6 +740,60 @@ static NSHashTable* SensitiveRevealedContentStores(void) {
     });
     return stores;
 }
+
+// The photo view setting up a post X should warn about in a place: its
+// media without a label of its own read as labeled while it builds the
+// overlay.
+%hook T1StatusPhotoVideoForwardView
+
+- (void)setViewModel:(id)viewModel
+                  options:(unsigned long long)options
+                  account:(id)account
+            scribeContext:(id)scribeContext
+           attachmentType:(unsigned long long)attachmentType
+              displayType:(long long)displayType {
+    id warning = ZoneForcesWarningFor(viewModel) ? ZoneWarningFor(viewModel) : nil;
+    id savedWarning = ZoneWarningInUse;
+    BOOL savedUsed = ZoneWarningUsed;
+    ZoneWarningInUse = warning;
+    ZoneWarningUsed = NO;
+    @try {
+        %orig;
+    } @finally {
+        ZoneWarningInUse = savedWarning;
+        ZoneWarningUsed = savedUsed;
+    }
+}
+
+%end
+
+%hook TFSTwitterEntityMedia
+
+- (id)sensitiveMediaWarning {
+    id warning = %orig;
+    if (!ZoneWarningInUse || BHTReadingRawSensitivity) {
+        return warning;
+    }
+    if (warning && BHTSafeBool(warning, @selector(hasAnyWarning))) {
+        return warning;
+    }
+    ZoneWarningUsed = YES;
+    return ZoneWarningInUse;
+}
+
+%end
+
+%hook HFSensitiveTweetBlurredInterstitialViewModel
+
+- (id)initWithWarnings:(id)warnings {
+    self = %orig;
+    if (self && ZoneWarningUsed) {
+        objc_setAssociatedObject(self, ZoneOverlayKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return self;
+}
+
+%end
 
 %hook T1StatusAttachmentSensitiveContentRevealedContentStore
 

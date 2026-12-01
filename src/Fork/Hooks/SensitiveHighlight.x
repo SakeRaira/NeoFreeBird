@@ -440,6 +440,19 @@ BOOL BHTViewModelCarriesSensitiveMark(id viewModel) {
     return marked;
 }
 
+// The kinds of sensitive content the post a view model shows carries, as
+// the highlight colors them, for the warnings made in registered places
+// (SensitiveWarnings.x).
+void BHTViewModelSensitiveKinds(id viewModel, BOOL* adult, BOOL* violence) {
+    BHTSensitiveFlags flags = viewModel ? FlagsForViewModel(viewModel) : 0;
+    if (adult) {
+        *adult = (flags & BHTSensitiveAdultContent) != 0;
+    }
+    if (violence) {
+        *violence = (flags & BHTSensitiveGraphicViolence) != 0;
+    }
+}
+
 // For "Judge retweets by the original post" (SensitiveWarnings.x): the post
 // a view model shows is a retweet, found the way the highlight finds it, and
 // the retweeted original carries no mark of its own (its flags, its media's
