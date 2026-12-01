@@ -35,5 +35,16 @@ NSArray<BHTFeatureSwitchRule*>* BHTForkFeatureSwitchRules(void) {
             @"branded_features_custom_screenshots_on_htl_enabled",
         ],
                            @"background_watermark", @NO, nil),
+
+        // A post opened from outside the timeline (a link from Safari or
+        // another app, the view history, which opens posts through X's own
+        // link handling, or a notification) is put at the top of the For
+        // You tab instead of being opened, so with that tab hidden it never
+        // showed. Off, it opens the way a tap on a post in a timeline does.
+        BHTFixedSwitches(@[
+            @"ios_home_timeline_external_status_injections_from_links_enabled",
+            @"ios_home_timeline_external_status_injections_from_notifications_enabled",
+        ],
+                         @NO),
     ];
 }
