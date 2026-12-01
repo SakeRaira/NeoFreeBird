@@ -1,6 +1,6 @@
 #import "FeatureSwitches.h"
 #import "FeatureSwitchRules.h"
-#import "Fork/Core/BHTSidebarItems.h"
+#import "Fork/Core/BHTSidebarItems.h"  // NFB-FORK
 
 @interface BHTFeatureSwitchRule ()
 @property (nonatomic, copy, readwrite) NSSet<NSString*>* keys;
@@ -91,17 +91,12 @@ static BOOL RuleMatchesKey(BHTFeatureSwitchRule* rule, NSString* key) {
 }
 
 // X's own Show/Hide button, or nil until the overlay has created and attached it.
-UIButton* BHTSensitiveMediaRevealButton(HFSensitiveTweetBlurredInterstitialView* overlay) {
+static UIButton* BHTSensitiveMediaRevealButton(HFSensitiveTweetBlurredInterstitialView* overlay) {
     UIButton* button = objectIvar(overlay, "$__lazy_storage_$_showOrHideMediaButton");
     if (![button isKindOfClass:UIButton.class] || ![button isDescendantOfView:overlay]) {
         return nil;
     }
     return button;
-}
-
-// Warnings off, or this overlay's post judged by its original and found clean.
-static BOOL OverlayWarningHidden(HFSensitiveTweetBlurredInterstitialView* overlay) {
-    return BHTSensitiveWarningsSuppressed() || BHTOverlayShowsRetweetOfUnmarkedPost(overlay);
 }
 
 void BHTUpdateSensitiveMediaRevealButton(HFSensitiveTweetBlurredInterstitialView* overlay) {
@@ -110,7 +105,7 @@ void BHTUpdateSensitiveMediaRevealButton(HFSensitiveTweetBlurredInterstitialView
         return;
     }
 
-    BOOL shouldHide = OverlayWarningHidden(overlay) &&
+    BOOL shouldHide = [BHTSettings boolForKey:@"disable_sensitive_tweet_warnings"] &&
                       [overlay respondsToSelector:@selector(blurViewIsHidden)] &&
                       overlay.blurViewIsHidden;
     if (shouldHide && !button.hidden) {
@@ -124,7 +119,7 @@ void BHTUpdateSensitiveMediaRevealButton(HFSensitiveTweetBlurredInterstitialView
 
 static void BHTRevealSensitiveMedia(HFSensitiveTweetBlurredInterstitialView* overlay) {
     if (!overlay.window || overlay.hidden ||
-        !OverlayWarningHidden(overlay) ||
+        ![BHTSettings boolForKey:@"disable_sensitive_tweet_warnings"] ||
         ![overlay respondsToSelector:@selector(blurViewIsHidden)] || overlay.blurViewIsHidden ||
         ![overlay respondsToSelector:@selector(delegate)] ||
         ![overlay respondsToSelector:@selector(showOrHideMediaButtonPressed:)]) {
@@ -147,7 +142,7 @@ static void BHTRevealSensitiveMedia(HFSensitiveTweetBlurredInterstitialView* ove
 }
 
 void BHTScheduleSensitiveMediaReveal(HFSensitiveTweetBlurredInterstitialView* overlay) {
-    if (!overlay.window || !OverlayWarningHidden(overlay) ||
+    if (!overlay.window || ![BHTSettings boolForKey:@"disable_sensitive_tweet_warnings"] ||
         objc_getAssociatedObject(overlay, &SensitiveMediaRevealPendingKey)) {
         return;
     }
@@ -226,17 +221,6 @@ id BHTFeatureSwitchOverrideValue(NSString* key, BOOL reportGenuineTabGates,
         return nil;
     }
 
-    // How long a topic snooze (or topic/country filter) on the For You tab
-    // stays on before switching itself off; 1440 minutes server-side.
-    if ([key isEqualToString:@"co_timeline_reset_period_minutes"]) {
-        return [BHTSettings boolForKey:@"keep_timeline_filters"] ? @(BHTTimelineFilterNeverResetMinutes) : nil;
-    }
-    // X refuses to refresh a filtered timeline it no longer counts as active;
-    // with filters kept on, it stays refreshable (see TimelineFilters.x).
-    if ([key isEqualToString:@"ios_home_timeline_filtered_timeline_refresh_requires_active_filter_enabled"]) {
-        return [BHTSettings boolForKey:@"keep_timeline_filters"] ? @NO : nil;
-    }
-
     for (BHTFeatureSwitchRule* rule in BHTFeatureSwitchRules()) {
         if (!RuleMatchesKey(rule, key)) {
             continue;
@@ -300,9 +284,50 @@ BOOL panelIsGenuinelyAvailable(long long panelID) {
     }
 }
 
-// Panels NeoFreeBird always keeps out of the drawer, whatever the sidebar
-// editor says: the ones only unlocked for the tab pool, Premium for a
-// non-premium account, and Money, News and Calls.
+// [T1PanelIdentity iconImageNameForPanelID:] is where you can match panel IDs to their icons (the enum essentially)
+// Claiming panels stops them from displaying
+NSArray* panelIDsForDashSnapshot(NSArray* panelIDs) {
+    if (!DashPanelIDQuery || !panelIDs) {
+        return panelIDs;
+    }
+
+    BHTSidebarItems.tabBarPanelIDs = panelIDs;  // NFB-FORK: what the sidebar editor lists as tabs
+
+    NSMutableArray* spoofed = [panelIDs mutableCopy];
+    void (^claim)(NSNumber*) = ^(NSNumber* panelID) {
+        if (![spoofed containsObject:panelID]) {
+            [spoofed addObject:panelID];
+        }
+    };
+
+    for (NSNumber* panelID in @[@13, @15, @16, @17]) {
+        if (!panelIsGenuinelyAvailable(panelID.longLongValue)) {
+            claim(panelID);
+        }
+    }
+
+    if ([BHTSettings boolForKey:@"hide_grok_sidebar"]) {
+        claim(@14);
+    }
+
+    if (!AccountIsGenuinelyPremium()) {
+        claim(@15);
+    }
+    claim(@17); // Money
+    claim(@20); // News
+    claim(@25); // Calls
+
+    // NFB-FORK: the sidebar editor's choices (Grok's too: it keeps hide_grok_sidebar).
+    for (NSNumber* panelID in BHTSidebarItems.hiddenPanelIDs) {
+        claim(panelID);
+    }
+
+    return spoofed;
+}
+
+// NFB-FORK: panels kept out of the side drawer whatever the sidebar editor
+// says (the ones claimed above), for the editor's list (Fork/Settings/
+// SidebarItemsViewController.m). Here for AccountIsGenuinelyPremium.
 BOOL BHTSidebarPanelIsForcedHidden(long long panelID) {
     switch (panelID) {
         case 17: // Money
@@ -316,54 +341,5 @@ BOOL BHTSidebarPanelIsForcedHidden(long long panelID) {
             return !panelIsGenuinelyAvailable(panelID);
         default:
             return NO;
-    }
-}
-
-// [T1PanelIdentity iconImageNameForPanelID:] is where you can match panel IDs to their icons (the enum essentially)
-// Claiming panels stops them from displaying
-NSArray* panelIDsForDashSnapshot(NSArray* panelIDs) {
-    if (!DashPanelIDQuery || !panelIDs) {
-        return panelIDs;
-    }
-
-    BHTSidebarItems.tabBarPanelIDs = panelIDs;
-
-    NSMutableArray* spoofed = [panelIDs mutableCopy];
-    void (^claim)(NSNumber*) = ^(NSNumber* panelID) {
-        if (![spoofed containsObject:panelID]) {
-            [spoofed addObject:panelID];
-        }
-    };
-
-    for (NSNumber* panelID in @[@13, @15, @16, @17, @20, @25]) {
-        if (BHTSidebarPanelIsForcedHidden(panelID.longLongValue)) {
-            claim(panelID);
-        }
-    }
-
-    // The sidebar editor's choices, Grok's ("Hide Grok in sidebar") included.
-    for (NSNumber* panelID in BHTSidebarItems.hiddenPanelIDs) {
-        claim(panelID);
-    }
-
-    return spoofed;
-}
-
-// Drawers that have taken a snapshot, so the editor can have them take a new
-// one.
-NSHashTable* DashContentControllers(void) {
-    static NSHashTable* controllers;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        controllers = [NSHashTable weakObjectsHashTable];
-    });
-    return controllers;
-}
-
-void applySidebarItemsSetting(void) {
-    for (id controller in DashContentControllers().allObjects) {
-        if ([controller respondsToSelector:@selector(updateVisiblePanelIDs)]) {
-            ((void (*)(id, SEL))objc_msgSend)(controller, @selector(updateVisiblePanelIDs));
-        }
     }
 }

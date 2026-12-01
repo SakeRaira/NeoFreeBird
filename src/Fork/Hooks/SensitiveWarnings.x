@@ -1,10 +1,17 @@
 //
 //  SensitiveWarnings.x
-//  NeoFreeBird
+//  NeoFreeBird (fork)
 //
-//  Sensitive warnings beyond the posts themselves (the other view models a
-//  timeline shows a post through, a profile's notice), and registered places
-//  (BHTSensitiveZones) bringing them back or taking them away live.
+//  Sensitive warnings beyond upstream's "hide sensitive warnings" hooks
+//  (Hooks/FeatureSwitches, left as upstream writes them): the other view
+//  models a timeline shows a post through, a profile's notice, registered
+//  places (BHTSensitiveZones) bringing the warnings back or taking them away
+//  live, and retweets judged by their original post.
+//
+//  Upstream's hooks read the setting; inside a registered place, and while
+//  the highlight reads what X itself says, that read answers "off" (the
+//  BHTSettings hook below), so they follow places without changes of their
+//  own. Pages showing the setting read what's stored.
 //
 
 #import "Hooks/FeatureSwitches/FeatureSwitches.h"
@@ -26,7 +33,8 @@
 // post shown through a retweet whose original has no sensitive mark (its own
 // flag, its media's, or its author's flag or account) gets no warning: the
 // checks below answer no, and an overlay drawn anyway is opened the way the
-// Show button would (FeatureSwitches.m). A warning is never added.
+// Show button would (below), unless X asks for age verification to show it.
+// A warning is never added.
 
 BOOL BHTViewModelShowsRetweetOfUnflaggedPost(id viewModel);
 BOOL BHTPostHasOwnInterstitial(id post);
@@ -151,12 +159,62 @@ static BOOL IsRetweetOfUnmarkedPost(id model) {
 
 __thread BOOL BHTReadingRawSensitivity;
 
-BOOL BHTHidesSensitiveWarningFor(id model) {
+// Warnings off altogether (outside the places that bring them back), or
+// `model` a retweet judged by its original post.
+static BOOL BHTHidesSensitiveWarningFor(id model) {
     if (BHTReadingRawSensitivity) {
         return NO;
     }
     return BHTSensitiveWarningsSuppressed() || IsRetweetOfUnmarkedPost(model);
 }
+
+// The judgement alone, for the posts upstream's hooks already hide when
+// warnings are off altogether.
+static BOOL HiddenByOriginalJudgement(id model) {
+    return !BHTReadingRawSensitivity && IsRetweetOfUnmarkedPost(model);
+}
+
+// MARK: - The warnings setting, as viewing reads it
+
+static NSString* const kWarningsSettingKey = @"disable_sensitive_tweet_warnings";
+static __thread BOOL ReadingStoredSettings;
+
+BOOL BHTBeginStoredSettingReads(void) {
+    BOOL wasReading = ReadingStoredSettings;
+    ReadingStoredSettings = YES;
+    return wasReading;
+}
+
+void BHTEndStoredSettingReads(BOOL wasReading) {
+    ReadingStoredSettings = wasReading;
+}
+
+BOOL BHTStoredSettingBool(NSString* key) {
+    BOOL wasReading = BHTBeginStoredSettingReads();
+    BOOL value = [BHTSettings boolForKey:key];
+    BHTEndStoredSettingReads(wasReading);
+    return value;
+}
+
+// "Hide sensitive warnings" reads as off inside a registered place and while
+// the highlight reads what X itself says.
+%hook BHTSettings
+
++ (BOOL)boolForKey:(NSString*)key {
+    BOOL value = %orig;
+    if (!value || ReadingStoredSettings || ![key isEqualToString:kWarningsSettingKey]) {
+        return value;
+    }
+    if (BHTReadingRawSensitivity) {
+        return NO;
+    }
+    BOOL wasReading = BHTBeginStoredSettingReads();
+    BOOL suppressed = !BHTSensitiveZones.shared.forcesWarnings;
+    BHTEndStoredSettingReads(wasReading);
+    return suppressed;
+}
+
+%end
 
 // A media overlay's post: the view model of the status view it's in (a
 // cell's own, found through the cell; a quoted post's status view inside it
@@ -178,7 +236,7 @@ static id OverlayStatusViewModel(UIView* overlay) {
     return nil;
 }
 
-BOOL BHTOverlayShowsRetweetOfUnmarkedPost(UIView* overlay) {
+static BOOL BHTOverlayShowsRetweetOfUnmarkedPost(UIView* overlay) {
     return JudgeRetweetsByOriginal() && IsRetweetOfUnmarkedPost(OverlayStatusViewModel(overlay));
 }
 
@@ -229,7 +287,7 @@ static NSString* SensitiveOverlayDebugText(HFSensitiveTweetBlurredInterstitialVi
     return [lines componentsJoinedByString:@"\n"];
 }
 
-void BHTUpdateSensitiveOverlayDebug(HFSensitiveTweetBlurredInterstitialView* overlay) {
+static void BHTUpdateSensitiveOverlayDebug(HFSensitiveTweetBlurredInterstitialView* overlay) {
     UILabel* label = objc_getAssociatedObject(overlay, SensitiveOverlayDebugLabelKey);
     if (![BHTSettings boolForKey:@"highlight_sensitive_tweets_debug"]) {
         [label removeFromSuperview];
@@ -260,6 +318,117 @@ void BHTUpdateSensitiveOverlayDebug(HFSensitiveTweetBlurredInterstitialView* ove
         label.frame = frame;
     }
 }
+
+// MARK: - Overlays of retweets judged by their original
+
+// Upstream opens overlays when warnings are off altogether
+// (BHTScheduleSensitiveMediaReveal); these are the ones left: warnings on
+// here, and the post a retweet judged clean by its original.
+static char JudgedOverlayRevealPendingKey;
+static char JudgedOverlayButtonHiddenKey;
+
+// X's own Show/Hide button, or nil until the overlay has created and
+// attached it (found as upstream finds it).
+static UIButton* OverlayRevealButton(HFSensitiveTweetBlurredInterstitialView* overlay) {
+    UIButton* button = objectIvar(overlay, "$__lazy_storage_$_showOrHideMediaButton");
+    if (![button isKindOfClass:UIButton.class] || ![button isDescendantOfView:overlay]) {
+        return nil;
+    }
+    return button;
+}
+
+static BOOL OverlayJudgedClean(HFSensitiveTweetBlurredInterstitialView* overlay) {
+    return !BHTSensitiveWarningsSuppressed() && BHTOverlayShowsRetweetOfUnmarkedPost(overlay);
+}
+
+static void UpdateJudgedOverlayButton(HFSensitiveTweetBlurredInterstitialView* overlay) {
+    UIButton* button = OverlayRevealButton(overlay);
+    if (!button) {
+        return;
+    }
+    BOOL shouldHide = OverlayJudgedClean(overlay) && [overlay respondsToSelector:@selector(blurViewIsHidden)] &&
+                      overlay.blurViewIsHidden;
+    if (shouldHide && !button.hidden) {
+        objc_setAssociatedObject(button, &JudgedOverlayButtonHiddenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        button.hidden = YES;
+    } else if (!shouldHide && objc_getAssociatedObject(button, &JudgedOverlayButtonHiddenKey)) {
+        objc_setAssociatedObject(button, &JudgedOverlayButtonHiddenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        button.hidden = NO;
+    }
+}
+
+// Through X's own Show action, and never past X asking for age verification.
+static void RevealJudgedOverlay(HFSensitiveTweetBlurredInterstitialView* overlay) {
+    if (!overlay.window || overlay.hidden || !OverlayJudgedClean(overlay) ||
+        ![overlay respondsToSelector:@selector(blurViewIsHidden)] || overlay.blurViewIsHidden ||
+        ![overlay respondsToSelector:@selector(delegate)] ||
+        ![overlay respondsToSelector:@selector(showOrHideMediaButtonPressed:)]) {
+        return;
+    }
+    id delegate = overlay.delegate;
+    SEL ageSelector = @selector(blurViewRequiresAgeVerificationToRevealWithBlurView:);
+    if (![delegate respondsToSelector:ageSelector] ||
+        ((BOOL (*)(id, SEL, id))objc_msgSend)(delegate, ageSelector, overlay)) {
+        return;
+    }
+    UIButton* button = OverlayRevealButton(overlay);
+    if (!button) {
+        return;
+    }
+    [overlay showOrHideMediaButtonPressed:button];
+    UpdateJudgedOverlayButton(overlay);
+}
+
+// After X has finished configuring the overlay and its delegate.
+static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView* overlay) {
+    if (!overlay.window || !OverlayJudgedClean(overlay) ||
+        objc_getAssociatedObject(overlay, &JudgedOverlayRevealPendingKey)) {
+        return;
+    }
+    objc_setAssociatedObject(overlay, &JudgedOverlayRevealPendingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak HFSensitiveTweetBlurredInterstitialView* weakOverlay = overlay;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        HFSensitiveTweetBlurredInterstitialView* attached = weakOverlay;
+        if (attached) {
+            RevealJudgedOverlay(attached);
+            objc_setAssociatedObject(attached, &JudgedOverlayRevealPendingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    });
+}
+
+// MARK: - View models
+
+// The post itself; upstream's hooks on it hide the warnings when they're
+// off altogether.
+%hook TFNTwitterStatus
+
+- (BOOL)hasImageInterstitial {
+    return HiddenByOriginalJudgement(self) ? NO : %orig;
+}
+
+- (id)imageInterstitial {
+    return HiddenByOriginalJudgement(self) ? nil : %orig;
+}
+
+- (id)innerImageInterstitial {
+    return HiddenByOriginalJudgement(self) ? nil : %orig;
+}
+
+- (BOOL)isPossiblySensitiveViewModelForAccount:(id)account {
+    return HiddenByOriginalJudgement(self) ? NO : %orig;
+}
+
+// The raw flag, for a retweet judged by its original only: with warnings
+// simply off, what X flagged stays readable (the highlight uses it).
+- (BOOL)isPossiblySensitive {
+    return !BHTSensitiveWarningsSuppressed() && HiddenByOriginalJudgement(self) ? NO : %orig;
+}
+
+- (BOOL)displaySensitiveContentAppealForAccount:(id)account {
+    return BHTSensitiveWarningsSuppressed() ? NO : %orig;
+}
+
+%end
 
 %hook T1TwitterCoreStatusViewModelAdapter
 
@@ -392,6 +561,22 @@ static NSHashTable<HFSensitiveTweetBlurredInterstitialView*>* SensitiveMediaOver
             SensitiveWarningsWereSuppressed = BHTSensitiveWarningsSuppressed() ? 1 : 0;
         }
     }
+    UpdateJudgedOverlayButton(self);
+    ScheduleJudgedOverlayReveal(self);
+}
+
+- (void)layoutSubviews {
+    %orig;
+    UpdateJudgedOverlayButton(self);
+    BHTUpdateSensitiveOverlayDebug(self);
+}
+
+- (void)setBlurViewIsHidden:(BOOL)hidden {
+    %orig;
+    UpdateJudgedOverlayButton(self);
+    if (!hidden) {
+        ScheduleJudgedOverlayReveal(self);
+    }
 }
 
 %end
@@ -437,7 +622,7 @@ static void BHTConcealSensitiveMedia(HFSensitiveTweetBlurredInterstitialView* ov
         return;
     }
 
-    UIButton* button = BHTSensitiveMediaRevealButton(overlay);
+    UIButton* button = OverlayRevealButton(overlay);
     if (button && [overlay respondsToSelector:@selector(showOrHideMediaButtonPressed:)]) {
         [overlay showOrHideMediaButtonPressed:button];
     } else if ([overlay respondsToSelector:@selector(setBlurViewIsHidden:)]) {
@@ -476,6 +661,7 @@ static void BHTApplySensitiveZoneChange(void) {
             BHTConcealSensitiveMedia(overlay);
         }
         BHTUpdateSensitiveMediaRevealButton(overlay);
+        UpdateJudgedOverlayButton(overlay);
     }
 }
 

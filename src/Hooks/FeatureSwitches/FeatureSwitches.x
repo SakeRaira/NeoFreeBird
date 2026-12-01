@@ -233,8 +233,6 @@ static __thread NSUInteger NFBLiquidGlassInstallationDepth;
     return YES;
 }
 
-// Composing isn't viewing, so the places that bring warnings back for
-// viewing (BHTSensitiveZones) don't apply here.
 - (BOOL)isSensitiveTweetWarningsComposeEnabled {
     return [BHTSettings boolForKey:@"disable_sensitive_tweet_warnings"]
                ? NO
@@ -242,7 +240,7 @@ static __thread NSUInteger NFBLiquidGlassInstallationDepth;
 }
 
 - (BOOL)isSensitiveTweetWarningsConsumeEnabled {
-    return BHTSensitiveWarningsSuppressed()
+    return [BHTSettings boolForKey:@"disable_sensitive_tweet_warnings"]
                ? NO
                : %orig;
 }
@@ -313,7 +311,6 @@ static __thread NSUInteger NFBLiquidGlassInstallationDepth;
 %hook T1DashContentController
 
 - (void)updateVisiblePanelIDs {
-    [DashContentControllers() addObject:self];
     BOOL saved = DashPanelIDQuery;
     DashPanelIDQuery = YES;
     @try {
@@ -367,29 +364,27 @@ static __thread NSUInteger NFBLiquidGlassInstallationDepth;
 %hook TFNTwitterStatus
 
 - (BOOL)hasImageInterstitial {
-    return BHTHidesSensitiveWarningFor(self) ? NO : %orig;
+    return [BHTSettings boolForKey:@"disable_sensitive_tweet_warnings"]
+               ? NO
+               : %orig;
 }
 
 - (id)imageInterstitial {
-    return BHTHidesSensitiveWarningFor(self) ? nil : %orig;
+    return [BHTSettings boolForKey:@"disable_sensitive_tweet_warnings"]
+               ? nil
+               : %orig;
 }
 
 - (id)innerImageInterstitial {
-    return BHTHidesSensitiveWarningFor(self) ? nil : %orig;
+    return [BHTSettings boolForKey:@"disable_sensitive_tweet_warnings"]
+               ? nil
+               : %orig;
 }
 
 - (BOOL)isPossiblySensitiveViewModelForAccount:(id)account {
-    return BHTHidesSensitiveWarningFor(self) ? NO : %orig;
-}
-
-// The raw flag, for a retweet judged by its original only: with warnings
-// simply off, what X flagged stays readable (the highlight uses it).
-- (BOOL)isPossiblySensitive {
-    return !BHTSensitiveWarningsSuppressed() && BHTHidesSensitiveWarningFor(self) ? NO : %orig;
-}
-
-- (BOOL)displaySensitiveContentAppealForAccount:(id)account {
-    return BHTSensitiveWarningsSuppressed() ? NO : %orig;
+    return [BHTSettings boolForKey:@"disable_sensitive_tweet_warnings"]
+               ? NO
+               : %orig;
 }
 
 %end
@@ -397,7 +392,7 @@ static __thread NSUInteger NFBLiquidGlassInstallationDepth;
 %hook HFHealthSafetyFeature
 
 + (BOOL)isTweetMedialInterstitialEnabled:(id)featureSwitches {
-    return BHTSensitiveWarningsSuppressed()
+    return [BHTSettings boolForKey:@"disable_sensitive_tweet_warnings"]
                ? NO
                : %orig;
 }
@@ -415,7 +410,6 @@ static __thread NSUInteger NFBLiquidGlassInstallationDepth;
 - (void)layoutSubviews {
     %orig;
     BHTUpdateSensitiveMediaRevealButton(self);
-    BHTUpdateSensitiveOverlayDebug(self);
 }
 
 - (void)setBlurViewIsHidden:(BOOL)hidden {

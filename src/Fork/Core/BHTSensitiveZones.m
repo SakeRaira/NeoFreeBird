@@ -7,6 +7,7 @@
 #import <UIKit/UIKit.h>
 #import "Core/BHTBundle.h"
 #import "Core/BHTSettings.h"
+#import "Fork/ForkHelpers.h"
 
 NSNotificationName const BHTSensitiveZonesDidChangeNotification = @"BHTSensitiveZonesDidChangeNotification";
 
@@ -138,7 +139,7 @@ static const CLLocationAccuracy kGoodFetchAccuracy = 50;
 // Off or NoPlaces when there's nothing to watch, Outside when there is (the
 // location then decides).
 - (BHTSensitiveZoneStatus)configuredStatus {
-    if (![BHTSettings boolForKey:kWarningsOptionKey] || !BHTSensitiveZones.enabled) {
+    if (!BHTStoredSettingBool(kWarningsOptionKey) || !BHTSensitiveZones.enabled) {
         return BHTSensitiveZoneStatusOff;
     }
     if (BHTSensitiveZones.places.count == 0) {
@@ -378,7 +379,7 @@ static const CLLocationAccuracy kGoodFetchAccuracy = 50;
 @end
 
 BOOL BHTSensitiveWarningsSuppressed(void) {
-    if (![BHTSettings boolForKey:kWarningsOptionKey]) {
+    if (!BHTStoredSettingBool(kWarningsOptionKey)) {
         return NO;
     }
     return !BHTSensitiveZones.shared.forcesWarnings;

@@ -13,6 +13,7 @@
 //
 
 #import "Core/BHTBundle.h"
+#import "Fork/ForkHelpers.h"
 #import "Fork/Core/BHTSensitiveZones.h"
 #import "Fork/Core/BHTTweetLog.h"
 #import "Fork/Core/BHTWatermark.h"
@@ -258,6 +259,14 @@ static NSDictionary* EntryAtIndexPath(ModernSettingsPageViewController* page, NS
 }
 
 %hook ModernSettingsPageViewController
+
+// Rows under a switch follow the switch as stored, not as it reads inside a
+// registered place.
+- (void)updateVisibleToggles {
+    BOOL wasReading = BHTBeginStoredSettingReads();
+    %orig;
+    BHTEndStoredSettingReads(wasReading);
+}
 
 // Rows summarizing a page of their own (NG words, places, read receipts)
 // show what was set there on the way back.

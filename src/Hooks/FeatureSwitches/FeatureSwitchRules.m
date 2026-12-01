@@ -1,4 +1,5 @@
 #import "FeatureSwitchRules.h"
+#import "Fork/Hooks/ForkFeatureSwitchRules.h"  // NFB-FORK
 
 // Rules are evaluated in order. nil means keep the app's original value.
 // Setting rules read the preference on every lookup, so changes apply live.
@@ -400,6 +401,7 @@ NSArray<BHTFeatureSwitchRule*>* BHTFeatureSwitchRules(void) {
                 @"creator_monetization_dashboard_enabled",
             ]),
         ];
+        rules = [rules arrayByAddingObjectsFromArray:BHTForkFeatureSwitchRules()];  // NFB-FORK
     });
     return rules;
 }

@@ -34,6 +34,14 @@ BOOL BHTSafeBool(id object, SEL selector);
 long long BHTSafeLongLong(id object, SEL selector);
 NSString* BHTSafeString(id object, SEL selector);
 
+// BHTSettings values as stored. "Hide sensitive warnings" otherwise reads
+// as off inside a registered place and while the highlight reads raw
+// (SensitiveWarnings.x); settings pages and the places themselves read it
+// stored.
+BOOL BHTStoredSettingBool(NSString* key);
+BOOL BHTBeginStoredSettingReads(void);
+void BHTEndStoredSettingReads(BOOL wasReading);
+
 // Set while the sensitive highlight reads what X itself says about a post:
 // the warning hooks then answer as X would, warnings hidden or not.
 extern __thread BOOL BHTReadingRawSensitivity;
