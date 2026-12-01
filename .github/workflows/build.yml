@@ -79,6 +79,20 @@ jobs:
         run: |
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
 
+      # NFB-FORK: the iOS 26.5 SDK needs Xcode 26's compiler, and the Intel
+      # runner (see runs-on) defaults to an older Xcode. The newest one
+      # installed is used for the whole build.
+      - name: Select the newest Xcode
+        run: |
+          VERSION=$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | sed 's/.*Xcode_//; s/.app$//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1) || true
+          XCODE=${VERSION:+/Applications/Xcode_$VERSION.app}
+          if [ -n "$XCODE" ]; then
+            sudo xcode-select -s "$XCODE/Contents/Developer"
+            echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+          xcrun clang --version
+
       - name: Download Theos
         uses: actions/checkout@v6
         with:
