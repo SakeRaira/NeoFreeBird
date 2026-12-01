@@ -232,9 +232,12 @@ static id ZoneWarning(BOOL adult, BOOL violence) {
             !class_getInstanceVariable(warningClass, "other")) {
             return;
         }
+        // Its -init is Swift's stand-in for an initializer it doesn't have,
+        // which stops the app; the label is only its three flags, so it's
+        // made without one (all off) and the flags are set directly.
         NSMutableArray* made = [NSMutableArray array];
         for (NSUInteger kinds = 0; kinds < 4; kinds++) {
-            id warning = [[warningClass alloc] init];
+            id warning = [warningClass alloc];
             BOOL madeAdult = (kinds & 1) != 0;
             BOOL madeViolence = (kinds & 2) != 0;
             setBoolIvar(warning, "adultContent", madeAdult);
