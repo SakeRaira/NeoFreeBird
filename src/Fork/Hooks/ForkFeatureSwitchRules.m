@@ -24,5 +24,16 @@ NSArray<BHTFeatureSwitchRule*>* BHTForkFeatureSwitchRules(void) {
             @"ios_home_timeline_filtered_timeline_refresh_requires_active_filter_enabled",
         ],
                            @"keep_timeline_filters", @NO, nil),
+
+        // X's branded screenshots lay a follow control over a post's •••
+        // for screenshots, covered live by a box only the screen shows
+        // (TFNCustomScreenshotContainerView). With the wallpaper the box
+        // shows up as a colored square over the •••, so the feature is off
+        // while the wallpaper is on (Watermark.x).
+        BHTSettingSwitches(@[
+            @"branded_features_custom_screenshots_enabled",
+            @"branded_features_custom_screenshots_on_htl_enabled",
+        ],
+                           @"background_watermark", @NO, nil),
     ];
 }
