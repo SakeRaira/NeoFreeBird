@@ -505,6 +505,21 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
 
 %end
 
+// Inside a registered place (or while the location isn't known yet), the
+// account's "Display media that may contain sensitive content"
+// (display_sensitive_media) reads as off. X decides from it in the app
+// whether posts it flags show their media without a warning (status view
+// options in timelines and quotes, posts shared in chats, a sensitive
+// account's profile notice), so with it on, warnings never came back in a
+// place. The account's setting itself isn't changed.
+%hook TFSTwitterSettings
+
+- (BOOL)showSensitiveMedia {
+    return BHTSensitiveZones.shared.forcesWarnings ? NO : %orig;
+}
+
+%end
+
 // The full-screen "This account may contain sensitive content" notice on a
 // profile is its own content provider, shown in place of the profile's
 // timelines. X steps it aside ("supersedes" it) when the viewer allows

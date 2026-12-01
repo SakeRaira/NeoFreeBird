@@ -27,7 +27,7 @@
 "SENSITIVE_ZONES_TITLE" = "警告を表示する場所";
 "SENSITIVE_ZONES_SUMMARY_FORMAT" = "%1$ld か所・%2$ld m";
 "SENSITIVE_ZONES_ENABLED_TITLE" = "登録した場所の近くでは警告を表示";
-"SENSITIVE_ZONES_ENABLED_DETAIL" = "下の場所の範囲内にいる間は、「センシティブ警告を非表示」がオンでも警告を表示します。";
+"SENSITIVE_ZONES_ENABLED_DETAIL" = "下の場所の範囲内にいる間は、「センシティブ警告を非表示」がオンでも、アカウントで「センシティブな内容を含む可能性のあるメディアを表示する」がオンでも、警告を表示します。";
 "SENSITIVE_ZONES_RADIUS_TITLE" = "範囲";
 "SENSITIVE_ZONES_STATUS_TITLE" = "現在の状態";
 "SENSITIVE_ZONES_STATUS_OFF" = "オフ";

@@ -27,7 +27,7 @@
 "SENSITIVE_ZONES_TITLE" = "Show warnings at places";
 "SENSITIVE_ZONES_SUMMARY_FORMAT" = "%1$ld places · %2$ld m";
 "SENSITIVE_ZONES_ENABLED_TITLE" = "Show warnings near these places";
-"SENSITIVE_ZONES_ENABLED_DETAIL" = "While you're in range of a place below, sensitive content warnings come back even though they're turned off.";
+"SENSITIVE_ZONES_ENABLED_DETAIL" = "While you're in range of a place below, sensitive content warnings come back, even with them turned off here or with your account set to display sensitive media.";
 "SENSITIVE_ZONES_RADIUS_TITLE" = "Range";
 "SENSITIVE_ZONES_STATUS_TITLE" = "Now";
 "SENSITIVE_ZONES_STATUS_OFF" = "Off";
