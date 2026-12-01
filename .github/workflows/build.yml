@@ -12,10 +12,12 @@ on:
         description: "Target iOS Version"
         default: "15.0"
         required: true
+      # NFB-FORK: optional; empty uses the DECRYPTED_IPA_URL repository
+      # secret, so the link isn't passed (or shown) with every build.
       decrypted_ipa_url:
-        description: "Direct URL of an X IPA"
+        description: "Direct URL of an X IPA (empty: the DECRYPTED_IPA_URL secret)"
         default: ""
-        required: true
+        required: false
         type: string
       deploy_format:
         description: "Deployment format"
@@ -148,6 +150,12 @@ jobs:
         if: inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'trollstore'
         id: x_version
         run: |
+          # NFB-FORK: the link is masked in the log, whichever way it came.
+          if [ -z "$IPA_URL" ]; then
+            echo "No IPA URL: pass decrypted_ipa_url or set the DECRYPTED_IPA_URL secret." >&2
+            exit 1
+          fi
+          echo "::add-mask::$IPA_URL"
           wget "$IPA_URL" --no-verbose -O main/packages/com.atebits.Tweetie2.ipa
           unzip -q main/packages/com.atebits.Tweetie2.ipa -d main/tmp
           X_VERSION=$(grep -A 1 '<key>CFBundleShortVersionString</key>' main/tmp/Payload/Twitter.app/Info.plist |
@@ -155,7 +163,7 @@ jobs:
           echo "version=${X_VERSION}" >> "$GITHUB_OUTPUT"
           echo "$X_VERSION"
         env:
-          IPA_URL: ${{ inputs.decrypted_ipa_url }}
+          IPA_URL: ${{ inputs.decrypted_ipa_url || secrets.DECRYPTED_IPA_URL }}  # NFB-FORK
 
       - name: Prepare Image Pack
         if: inputs.resource_pack_url != '' && (inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'trollstore')

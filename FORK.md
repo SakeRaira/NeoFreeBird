@@ -40,7 +40,7 @@
 | ファイル | 内容 |
 | --- | --- |
 | `Makefile` | `fork.mk` の読み込み 1 行 |
-| `.github/workflows/build.yml` | Intel ランナーと最新 Xcode の選択、サブプロジェクトの SDK、scar のビルド |
+| `.github/workflows/build.yml` | Intel ランナーと最新 Xcode の選択、サブプロジェクトの SDK、scar のビルド、IPA の URL をシークレット `DECRYPTED_IPA_URL` から読む（ログでは伏せ字） |
 | `src/Core/BHTSettings.m` | 独自の設定項目の差し込み（import と 1 行） |
 | `src/Hooks/HookHelpers.h` | `Fork/ForkHelpers.h` の import 1 行 |
 | `src/Headers/T1Headers.h` | `Fork/ForkHeaders.h` の import 1 行 |
