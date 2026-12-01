@@ -240,11 +240,27 @@ static BHTSensitiveFlags FlagsForInterstitialObject(id interstitial) {
     return flags;
 }
 
-// An interstitial object that says it's empty doesn't count.
+// A warning that says something (its title or its text).
+static BOOL InterstitialHasContent(id interstitial) {
+    for (NSString* name in @[@"title", @"text"]) {
+        id rich = ObjectForSelectorIfResponds(interstitial, NSSelectorFromString(name));
+        id text = [rich isKindOfClass:NSString.class] ? rich : ObjectForSelectorIfResponds(rich, @selector(text));
+        if ([text isKindOfClass:NSString.class] && [text length] > 0) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+// An interstitial object that says it's empty doesn't count, unless it
+// still says what it warns about (X may send the warning of a post it
+// labeled without asking to blur it, for an account set to display
+// sensitive media).
 static BOOL InterstitialIsPresent(id interstitial) {
     char returnType = ReturnTypeForSelector(interstitial, @selector(hasImageInterstitial));
     return interstitial && (!ReturnTypeIsBool(returnType) ||
-                            BoolForSelectorIfResponds(interstitial, @selector(hasImageInterstitial)));
+                            BoolForSelectorIfResponds(interstitial, @selector(hasImageInterstitial)) ||
+                            InterstitialHasContent(interstitial));
 }
 
 static BHTSensitiveFlags FlagsForInterstitial(id object) {
@@ -402,6 +418,26 @@ static BOOL AuthorIsMarked(NSArray* objects) {
         }
     }
     return NO;
+}
+
+// Any mark the post a view model shows carries (for a retweet, its
+// original): what the highlight sees, and its author's sensitive account.
+// For the registered places (SensitiveWarnings.x), where every such post
+// gets X's warning. Read as X says it.
+BOOL BHTViewModelCarriesSensitiveMark(id viewModel) {
+    if (!viewModel) {
+        return NO;
+    }
+    if (FlagsForViewModel(viewModel) & BHTSensitiveFlagged) {
+        return YES;
+    }
+    BOOL wasReading = BHTReadingRawSensitivity;
+    BHTReadingRawSensitivity = YES;
+    NSArray* objects = ObjectsLinkedFrom(viewModel);
+    id original = RetweetedOriginal(objects);
+    BOOL marked = AuthorIsMarked(original ? ObjectsLinkedFrom(original) : objects);
+    BHTReadingRawSensitivity = wasReading;
+    return marked;
 }
 
 // For "Judge retweets by the original post" (SensitiveWarnings.x): the post
@@ -570,6 +606,85 @@ static void UpdateHighlightLayer(T1StatusCell* cell, UIView* statusView, UIColor
 // detection decided. Red is sensitive (any kind), green is not, yellow means
 // there was nothing to inspect. No strip at all means the cell never reached
 // this file.
+// The marks the post a cell shows carries (its original's for a retweet):
+// RT for a retweet, ps its flag, fa its media's labels, int its warning
+// object (present/exists), tomb a tombstone X sent, type its author's
+// account, t the warning's title.
+static NSString* CellDebugSummary(id viewModel) {
+    if (!viewModel) {
+        return @"vm=nil";
+    }
+    BOOL wasReading = BHTReadingRawSensitivity;
+    BHTReadingRawSensitivity = YES;
+    NSArray* objects = ObjectsLinkedFrom(viewModel);
+    id original = RetweetedOriginal(objects);
+    if (original) {
+        objects = ObjectsLinkedFrom(original);
+    }
+    id post = nil;
+    for (id object in objects) {
+        if (IsPostModel(object)) {
+            post = object;
+            break;
+        }
+    }
+    id interstitial = objectIvar(post, "_imageInterstitial");
+    id author = ObjectForSelectorIfResponds(post, @selector(fromUser));
+    SEL typeSelector = @selector(profileInterstitialType);
+    char typeReturn = ReturnTypeForSelector(author, typeSelector);
+    long long type = (typeReturn == 'q' || typeReturn == 'l' || typeReturn == 'i')
+                         ? ((long long (*)(id, SEL))objc_msgSend)(author, typeSelector)
+                         : -1;
+    BOOL tombstone = ObjectForSelectorIfResponds(post, @selector(outerTombstoneRichText)) != nil ||
+                     ObjectForSelectorIfResponds(post, @selector(innerTombstoneRichText)) != nil;
+    NSString* summary = [NSString
+        stringWithFormat:@"%@ps=%d fa=%d int=%d/%d tomb=%d type=%lld\nt=%@", original ? @"RT " : @"",
+                         BoolForSelectorIfResponds(post, @selector(isPossiblySensitive)),
+                         BoolForSelectorIfResponds(post, @selector(hasSensitiveMediaWarningsFlaggedByAuthor)),
+                         InterstitialIsPresent(interstitial), interstitial != nil, tombstone, type,
+                         ShortRichText(ObjectForSelectorIfResponds(interstitial, @selector(title)))];
+    BHTReadingRawSensitivity = wasReading;
+    return post ? summary : [NSString stringWithFormat:@"no post (%@)", NSStringFromClass([viewModel class])];
+}
+
+static const void* SensitiveDebugLabelKey = &SensitiveDebugLabelKey;
+
+static void UpdateDebugLabel(T1StatusCell* cell, BOOL show, id viewModel) {
+    UILabel* label = objc_getAssociatedObject(cell, SensitiveDebugLabelKey);
+    if (!show) {
+        label.hidden = YES;
+        return;
+    }
+    if (!label) {
+        label = [[UILabel alloc] init];
+        label.numberOfLines = 2;
+        label.font = [UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightRegular];
+        label.textColor = UIColor.whiteColor;
+        label.backgroundColor = [UIColor colorWithWhite:0 alpha:0.65];
+        label.textAlignment = NSTextAlignmentRight;
+        label.userInteractionEnabled = NO;
+        objc_setAssociatedObject(cell, SensitiveDebugLabelKey, label, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    UIView* container = cell.contentView;
+    if (label.superview != container) {
+        [container addSubview:label];
+    } else if (container.subviews.lastObject != label) {
+        [container bringSubviewToFront:label];
+    }
+    NSString* text = CellDebugSummary(viewModel);
+    if (![label.text isEqualToString:text]) {
+        label.text = text;
+    }
+    CGFloat width = MIN(260, MAX(0, CGRectGetWidth(container.bounds) - 12));
+    CGSize size = [label sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)];
+    CGRect frame = CGRectMake(CGRectGetWidth(container.bounds) - MIN(width, size.width) - 4, 2,
+                              MIN(width, size.width), size.height);
+    if (!CGRectEqualToRect(label.frame, frame)) {
+        label.frame = frame;
+    }
+    label.hidden = NO;
+}
+
 static void UpdateDebugMarker(T1StatusCell* cell, BOOL show, BHTSensitiveVerdict verdict) {
     UIView* marker = objc_getAssociatedObject(cell, SensitiveDebugMarkerKey);
     if (!show) {
@@ -616,6 +731,7 @@ static void UpdateSensitiveHighlight(T1StatusCell* cell) {
 
     UpdateHighlightLayer(cell, statusView, enabled ? HighlightColorForVerdict(verdict) : nil);
     UpdateDebugMarker(cell, debug, verdict);
+    UpdateDebugLabel(cell, debug, debug ? ObjectForSelectorIfResponds(statusView, @selector(viewModel)) : nil);
 }
 
 // Quoted tweets bring status views of their own inside the cell; only the

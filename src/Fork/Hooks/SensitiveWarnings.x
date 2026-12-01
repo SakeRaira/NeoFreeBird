@@ -37,6 +37,7 @@
 // A warning is never added.
 
 BOOL BHTViewModelShowsRetweetOfUnflaggedPost(id viewModel);
+BOOL BHTViewModelCarriesSensitiveMark(id viewModel);
 BOOL BHTPostHasOwnInterstitial(id post);
 NSString* BHTOwnInterstitialDebugDescription(id post);
 
@@ -172,6 +173,38 @@ static BOOL BHTHidesSensitiveWarningFor(id model) {
 // warnings are off altogether.
 static BOOL HiddenByOriginalJudgement(id model) {
     return !BHTReadingRawSensitivity && IsRetweetOfUnmarkedPost(model);
+}
+
+// MARK: - Every sensitive post warned about in a registered place
+
+// With the account set to display sensitive media, X sends no warning over
+// the media of posts it labeled itself, and its "possibly sensitive" check
+// covers only what the post's author flagged. Inside a registered place
+// (with the account's setting read as off, below), every post that carries
+// any sensitive mark the app can see (see BHTViewModelCarriesSensitiveMark)
+// gets X's possibly-sensitive warning. With the account's setting off, X's
+// own warnings already cover those and nothing changes.
+static BOOL AccountDisplaysSensitiveMedia;
+// Bumped when the place changes; a post's answer is kept until then.
+static NSUInteger ZoneMarkGeneration = 1;
+static const void* ZoneMarkKey = &ZoneMarkKey;
+
+static BOOL ZoneForcesWarningFor(id model) {
+    if (!model || BHTReadingRawSensitivity || ReadingOwnMarks || !AccountDisplaysSensitiveMedia ||
+        !BHTSensitiveZones.shared.forcesWarnings) {
+        return NO;
+    }
+    NSArray* cached = objc_getAssociatedObject(model, ZoneMarkKey);
+    if ([cached isKindOfClass:NSArray.class] && cached.count == 2 &&
+        [cached[0] unsignedIntegerValue] == ZoneMarkGeneration) {
+        return [cached[1] boolValue];
+    }
+    ReadingOwnMarks = YES;
+    BOOL marked = BHTViewModelCarriesSensitiveMark(model);
+    ReadingOwnMarks = NO;
+    objc_setAssociatedObject(model, ZoneMarkKey, @[@(ZoneMarkGeneration), @(marked)],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return marked;
 }
 
 // MARK: - The warnings setting, as viewing reads it
@@ -415,7 +448,10 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
 }
 
 - (BOOL)isPossiblySensitiveViewModelForAccount:(id)account {
-    return HiddenByOriginalJudgement(self) ? NO : %orig;
+    if (HiddenByOriginalJudgement(self)) {
+        return NO;
+    }
+    return ZoneForcesWarningFor(self) ? YES : %orig;
 }
 
 // The raw flag, for a retweet judged by its original only: with warnings
@@ -433,7 +469,10 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
 %hook T1TwitterCoreStatusViewModelAdapter
 
 - (BOOL)isPossiblySensitiveViewModelForAccount:(id)account {
-    return BHTHidesSensitiveWarningFor(self) ? NO : %orig;
+    if (BHTHidesSensitiveWarningFor(self)) {
+        return NO;
+    }
+    return ZoneForcesWarningFor(self) ? YES : %orig;
 }
 
 - (BOOL)displaySensitiveContentAppealForAccount:(id)account {
@@ -457,7 +496,10 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
 %hook T1TranslatedStatusViewModel
 
 - (BOOL)isPossiblySensitiveViewModelForAccount:(id)account {
-    return BHTHidesSensitiveWarningFor(self) ? NO : %orig;
+    if (BHTHidesSensitiveWarningFor(self)) {
+        return NO;
+    }
+    return ZoneForcesWarningFor(self) ? YES : %orig;
 }
 
 - (BOOL)displaySensitiveContentAppealForAccount:(id)account {
@@ -482,7 +524,10 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
 %hook _TtC10TwitterURT30URTTimelineStatusItemViewModel
 
 - (BOOL)isPossiblySensitiveViewModelForAccount:(id)account {
-    return BHTHidesSensitiveWarningFor(self) ? NO : %orig;
+    if (BHTHidesSensitiveWarningFor(self)) {
+        return NO;
+    }
+    return ZoneForcesWarningFor(self) ? YES : %orig;
 }
 
 - (BOOL)displaySensitiveContentAppealForAccount:(id)account {
@@ -500,7 +545,10 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
 %hook TTAStatusViewCombinedViewModel
 
 - (BOOL)isPossiblySensitive {
-    return BHTHidesSensitiveWarningFor(self) ? NO : %orig;
+    if (BHTHidesSensitiveWarningFor(self)) {
+        return NO;
+    }
+    return ZoneForcesWarningFor(self) ? YES : %orig;
 }
 
 %end
@@ -515,7 +563,9 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
 %hook TFSTwitterSettings
 
 - (BOOL)showSensitiveMedia {
-    return BHTSensitiveZones.shared.forcesWarnings ? NO : %orig;
+    BOOL stored = %orig;
+    AccountDisplaysSensitiveMedia = stored;
+    return BHTSensitiveZones.shared.forcesWarnings ? NO : stored;
 }
 
 %end
@@ -652,6 +702,7 @@ static void BHTConcealSensitiveMedia(HFSensitiveTweetBlurredInterstitialView* ov
 // laid out while warnings were off have no overlay at all, so those only pick
 // up a warning once they are shown again.
 static void BHTApplySensitiveZoneChange(void) {
+    ZoneMarkGeneration++;
     BOOL suppressed = BHTSensitiveWarningsSuppressed();
     BOOL warningsCameBack = SensitiveWarningsWereSuppressed == 1 && !suppressed;
     SensitiveWarningsWereSuppressed = suppressed ? 1 : 0;
