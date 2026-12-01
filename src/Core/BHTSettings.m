@@ -8,6 +8,7 @@
 #import "Core/BHTSettings.h"
 #import "Core/BHTBundle.h"
 #import "Core/BHTManager.h"
+#import "Fork/Core/ForkSettingsRegistry.h"  // NFB-FORK
 
 static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
     static NSDictionary<NSString*, NSDictionary*>* pages;
@@ -33,9 +34,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                     @{@"key": @"show_scroll_indicator",
                       @"default": @NO},
                     @{@"key": @"ipad_split_view",
-                      @"default": @YES},
-                    // Keeps X from reading the device's location (Location.x).
-                    @{@"key": @"block_x_location",
                       @"default": @YES}
                 ]
             },
@@ -56,12 +54,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                     @{
                         @"titleKey": @"CUSTOM_TAB_BAR_OPTION_TITLE",
                         @"action": @"showCustomTabBarVC:",
-                        @"type": @"button"
-                    },
-                    // Which panels the side drawer lists (BHTSidebarItems).
-                    @{
-                        @"titleKey": @"SIDEBAR_ITEMS_TITLE",
-                        @"action": @"showSidebarItems:",
                         @"type": @"button"
                     },
                     @{@"key": @"tab_bar_theming",
@@ -89,26 +81,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"action": @"showBoldFontPicker:",
                         @"prefKeyForSubtitle": @"bhtwitter_font_2",
                         @"subtitleDefaultKey": @"FONT_SYSTEM_DEFAULT_SUBTITLE"
-                    },
-                    // A wallpaper behind the tab screens (BHTWatermark).
-                    @{@"key": @"background_watermark",
-                      @"default": @NO},
-                    @{
-                        @"type": @"compactButton",
-                        @"parentKey": @"background_watermark",
-                        @"key": @"background_watermark_image_button",
-                        @"titleKey": @"WATERMARK_IMAGE_TITLE",
-                        @"action": @"showWatermarkImageOptions:",
-                        @"prefKeyForSubtitle": @"background_watermark_image_summary",
-                        @"subtitleDefaultKey": @"WATERMARK_IMAGE_NONE"
-                    },
-                    @{
-                        @"type": @"compactButton",
-                        @"parentKey": @"background_watermark",
-                        @"key": @"background_watermark_opacity",
-                        @"default": @30,
-                        @"titleKey": @"WATERMARK_OPACITY_TITLE",
-                        @"action": @"showWatermarkOpacityPicker:"
                     }
                 ]
             },
@@ -126,12 +98,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                       @"default": @NO},
                     @{@"key": @"hide_custom_timelines",
                       @"default": @NO},
-                    @{@"key": @"hide_for_you_tab",
-                      @"default": @YES},
-                    @{@"key": @"hide_followed_replies",
-                      @"default": @YES},
-                    @{@"key": @"keep_timeline_filters",
-                      @"default": @YES},
                     @{@"key": @"show_quote_numbers",
                       @"default": @NO},
                     @{@"key": @"show_unrounded_quote_numbers",
@@ -155,28 +121,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                       @"default": @NO},
                     @{@"key": @"hide_article_history",
                       @"default": @NO},
-                    // Words that hide posts (BHTNGWords).
-                    @{
-                        @"type": @"compactButton",
-                        @"titleKey": @"NG_WORDS_TITLE",
-                        @"action": @"showNGWords:",
-                        @"prefKeyForSubtitle": @"ng_words_summary",
-                        @"subtitleDefaultKey": @"GENERIC_OFF_LABEL"
-                    },
-                    // Log of Tweets seen, shown under History (BHTTweetLog).
-                    @{@"key": @"tweet_log_enabled",
-                      @"default": @YES},
-                    @{@"key": @"tweet_log_all_screens",
-                      @"parentKey": @"tweet_log_enabled",
-                      @"default": @NO},
-                    @{
-                        @"type": @"compactButton",
-                        @"key": @"tweet_log_limit",
-                        @"parentKey": @"tweet_log_enabled",
-                        @"default": @500,
-                        @"titleKey": @"TWEET_LOG_LIMIT_TITLE",
-                        @"action": @"showTweetLogLimitPicker:"
-                    },
                     @{@"key": @"restore_refresh_sounds",
                       @"default": @YES}
                 ]
@@ -197,11 +141,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                     },
                     @{
                         @"key": @"hide_grok_create",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"key": @"block_grok_modifications_by_default",
                         @"default": @YES,
                         @"type": @"toggle"
                     },
@@ -326,33 +265,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                         @"type": @"toggle"
                     },
                     @{
-                        @"key": @"profile_media_photos_first",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"key": @"profile_buttons_under_username",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    // The numeric ID under the @username (Profile.x).
-                    @{
-                        @"key": @"profile_show_user_id",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    // Opens Shadowban Checker F for the profile (ShadowbanCheck.x).
-                    @{
-                        @"key": @"shadowban_check_button",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"key": @"hide_tweet_button_on_profiles",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    @{
                         @"key": @"restore_follow_button",
                         @"default": @NO,
                         @"type": @"toggle"
@@ -366,20 +278,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                 @"titleKey": @"MODERN_SETTINGS_CHAT_TITLE",
                 @"subtitleKey": @"MODERN_SETTINGS_CHAT_SUBTITLE",
                 @"settings": @[
-                    @{
-                        @"key": @"no_dm_read_receipts",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    // Whether the block is in place, written by Chat.x.
-                    @{
-                        @"type": @"compactButton",
-                        @"parentKey": @"no_dm_read_receipts",
-                        @"titleKey": @"READ_RECEIPTS_STATUS_TITLE",
-                        @"action": @"showReadReceiptsStatus:",
-                        @"prefKeyForSubtitle": @"no_dm_read_receipts_status",
-                        @"subtitleDefaultKey": @"READ_RECEIPTS_STATUS_NOT_FOUND"
-                    },
                     @{
                         @"key": @"hide_typing_indicator",
                         @"default": @NO,
@@ -454,27 +352,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                     },
                     @{
                         @"key": @"disable_sensitive_tweet_warnings",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    // Places where the warnings come back (BHTSensitiveZones).
-                    @{
-                        @"type": @"compactButton",
-                        @"parentKey": @"disable_sensitive_tweet_warnings",
-                        @"titleKey": @"SENSITIVE_ZONES_TITLE",
-                        @"action": @"showSensitiveZones:",
-                        @"prefKeyForSubtitle": @"sensitive_zones_summary",
-                        @"subtitleDefaultKey": @"GENERIC_OFF_LABEL"
-                    },
-                    // A retweet's warning comes from the post it shares, not
-                    // from who retweeted it (SensitiveWarnings.x).
-                    @{
-                        @"key": @"sensitive_by_original_post",
-                        @"default": @YES,
-                        @"type": @"toggle"
-                    },
-                    @{
-                        @"key": @"highlight_sensitive_tweets",
                         @"default": @YES,
                         @"type": @"toggle"
                     },
@@ -565,24 +442,6 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                     }
                 ]
             },
-            @"performance": @{
-                @"titleKey": @"MODERN_SETTINGS_PERFORMANCE_TITLE",
-                @"subtitleKey": @"MODERN_SETTINGS_PERFORMANCE_SUBTITLE",
-                @"settings": @[
-                    @{@"key": @"perf_no_frame_drop_reports",
-                      @"default": @YES,
-                      @"type": @"toggle"},
-                    @{@"key": @"perf_no_tracing",
-                      @"default": @YES,
-                      @"type": @"toggle"},
-                    @{@"key": @"perf_no_thread_diagnostics",
-                      @"default": @YES,
-                      @"type": @"toggle"},
-                    @{@"key": @"perf_no_watchdogs",
-                      @"default": @YES,
-                      @"type": @"toggle"}
-                ]
-            },
             @"presets": @{
                 @"titleKey": @"MODERN_SETTINGS_PRESETS_TITLE",
                 @"subtitleKey": @"MODERN_SETTINGS_PRESETS_SUBTITLE",
@@ -655,17 +514,11 @@ static NSDictionary<NSString*, NSDictionary*>* BHTSettingsPages(void) {
                 @"settings": @[
                     @{@"key": @"flex_twitter",
                       @"default": @NO,
-                      @"type": @"toggle"},
-                    @{@"key": @"highlight_sensitive_tweets_debug",
-                      @"default": @NO,
-                      @"type": @"toggle"},
-                    // When this build was made, and from which commit
-                    // (DebugSettingsViewController).
-                    @{@"titleKey": @"BUILD_INFO_TITLE",
-                      @"type": @"buildInfo"}
+                      @"type": @"toggle"}
                 ]
             }
         };
+        pages = BHTForkSettingsPages(pages);  // NFB-FORK: the fork's own settings
     });
     return pages;
 }
