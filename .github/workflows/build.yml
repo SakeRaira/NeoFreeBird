@@ -5,7 +5,7 @@ on:
     inputs:
       sdk_version:
         description: "iOS SDK Version"
-        default: "16.5"
+        default: "26.5"
         required: true
         type: string
       target_version:
@@ -60,7 +60,7 @@ concurrency:
 jobs:
   build:
     name: Build Tweak
-    runs-on: macos-latest
+    runs-on: macos-15-intel  # NFB-FORK (upstream: macos-latest)
     permissions:
       contents: write
 
@@ -79,6 +79,20 @@ jobs:
         run: |
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
 
+      # NFB-FORK: the iOS 26.5 SDK needs Xcode 26's compiler, and the Intel
+      # runner (see runs-on) defaults to an older Xcode. The newest one
+      # installed is used for the whole build.
+      - name: Select the newest Xcode
+        run: |
+          VERSION=$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | sed 's/.*Xcode_//; s/.app$//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1) || true
+          XCODE=${VERSION:+/Applications/Xcode_$VERSION.app}
+          if [ -n "$XCODE" ]; then
+            sudo xcode-select -s "$XCODE/Contents/Developer"
+            echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+          xcrun clang --version
+
       - name: Download Theos
         uses: actions/checkout@v6
         with:
@@ -91,24 +105,33 @@ jobs:
         if: inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'trollstore'
         run: pip install https://github.com/asdfzxcvbn/pyzule-rw/archive/main.zip
 
-      - name: iOS SDK Caching
-        id: SDK
+      - name: Cache iOS 26.5 SDK
+        id: sdk-26
         uses: actions/cache@v6
-        env:
-          cache-name: iOS-${{ inputs.sdk_version }}-SDK
         with:
-          path: theos/sdks/
-          key: ${{ env.cache-name }}
-          restore-keys: ${{ env.cache-name }}
+          path: theos/sdks/iPhoneOS26.5.sdk
+          key: iOS-26.5-SDK-v2
 
-      - name: Download iOS SDK
-        if: steps.SDK.outputs.cache-hit != 'true'
+      - name: Cache iOS 16.5 SDK
+        id: sdk-16
+        uses: actions/cache@v6
+        with:
+          path: theos/sdks/iPhoneOS16.5.sdk
+          key: iOS-16.5-SDK-v2
+
+      - name: Download missing iOS SDKs
+        if: steps.sdk-26.outputs.cache-hit != 'true' || steps.sdk-16.outputs.cache-hit != 'true'
         run: |
-          git clone -n --depth=1 --filter=tree:0 https://github.com/theos/sdks/
-          cd sdks
-          git sparse-checkout set --no-cone iPhoneOS${{ inputs.sdk_version }}.sdk
+          git clone -n --depth=1 --filter=tree:0 https://github.com/xybp888/iOS-SDKs ios-sdks
+          cd ios-sdks
+          git sparse-checkout set --no-cone iPhoneOS26.5.sdk iPhoneOS16.5.sdk
           git checkout
-          mv ./*.sdk "${THEOS}/sdks"
+          mkdir -p "${THEOS}/sdks"
+          for version in 26.5 16.5; do
+            if [[ ! -d "${THEOS}/sdks/iPhoneOS${version}.sdk" ]]; then
+              mv "iPhoneOS${version}.sdk" "${THEOS}/sdks/"
+            fi
+          done
         env:
           THEOS: ${{ github.workspace }}/theos
 
@@ -157,11 +180,27 @@ jobs:
       - name: Build Package
         run: |
           cd ${{ github.workspace }}/main
-          sed -i '' "s/^TARGET.*$/TARGET := iphone:clang:${{ inputs.sdk_version }}:${{ inputs.target_version }}/" Makefile
+          # NFB-FORK: the bundled subprojects (FLEX, CallessKit) name their own SDK; they
+          # build with the same one as the tweak.
+          for makefile in Makefile deps/flex/Makefile deps/CallessKit/Makefile; do
+            if [ -f "$makefile" ]; then
+              sed -i '' "s/^TARGET.*$/TARGET := iphone:clang:${{ inputs.sdk_version }}:${{ inputs.target_version }}/" "$makefile"
+            fi
+          done
           ./build.sh --${{ inputs.deploy_format }}
         env:
           THEOS: ${{ github.workspace }}/theos
           BUILD_DIR: ${{ github.workspace }}/ffmpeg-build
+
+      # NFB-FORK: scar (Assets.car rebranding) has no release build for Intel Macs at the
+      # pinned version, so it's built from that same version's source there.
+      - name: Build scar for Intel runners
+        if: runner.arch == 'X64' && (inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'trollstore') && (inputs.twitter_branding || inputs.resource_pack_url != '')
+        run: |
+          SCAR_VERSION=$(python3 -c "import re; print(re.search(r'SCAR_VERSION = \"([^\"]+)\"', open('${{ github.workspace }}/main/branding/ipa_branding.py').read()).group(1))")
+          echo "Building scar ${SCAR_VERSION}"
+          cargo install --locked --git https://github.com/theacrat/scar --tag "${SCAR_VERSION}" --root "${RUNNER_TEMP}/scar"
+          echo "NFB_SCAR=${RUNNER_TEMP}/scar/bin/scar" >> "$GITHUB_ENV"
 
       - name: Rebrand IPA
         if: (inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'trollstore') && (inputs.twitter_branding || inputs.resource_pack_url != '')

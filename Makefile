@@ -1,7 +1,6 @@
 ARCHS = arm64
-TARGET := iphone:clang:16.5:15.0
+TARGET := iphone:clang:26.5:15.0
 include $(THEOS)/makefiles/common.mk
-DEBUG = 1
 
 TWEAK_NAME = BHTwitter
 
@@ -14,12 +13,14 @@ BHTwitter_FRAMEWORKS = UIKit Foundation AVFoundation AVKit CoreMotion GameContro
 BHTwitter_OBJ_FILES = $(shell find deps/ffmpeg-kit-next/build/lib -name '*.a')
 BHTwitter_CFLAGS = -Isrc -Ideps/ffmpeg-kit-next/build -fobjc-arc -Wno-deprecated-declarations -Wno-nullability-completeness -Wno-unused-function -Wno-unused-property-ivar -Wno-error -DNFB_VERSION_STRING='"$(NFB_NAME) v$(NFB_VERSION)"' -DNFB_COMMIT_STRING='"$(NFB_COMMIT)"'
 
+-include fork.mk  # NFB-FORK: the fork's build additions
+
 include $(THEOS_MAKE_PATH)/tweak.mk
 
 ifdef SIDELOADED
-SUBPROJECTS += deps/flex deps/zxPluginsInject/upstream
+SUBPROJECTS += deps/flex deps/zxPluginsInject/upstream deps/CallessKit
 else
-SUBPROJECTS += deps/flex
+SUBPROJECTS += deps/flex deps/CallessKit
 endif
 
 include $(THEOS_MAKE_PATH)/aggregate.mk

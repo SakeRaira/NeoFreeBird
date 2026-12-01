@@ -161,6 +161,7 @@
 
 @interface TFNSolidColorView : UIView
 @property (nonatomic, strong) UIColor* backgroundColor;
+@property (nonatomic, strong) UIColor* color;
 @end
 
 @interface UIImage (TFNAdditions)
@@ -201,4 +202,12 @@
 
 @interface NavigationControllerFactoryTFNFallback : NSObject
 + (UINavigationController*)makeWithRootViewController:(UIViewController*)controller;
+@end
+
+@interface TFNAvatarImageView : UIView
+@property (nonatomic) NSInteger style;
+@end
+
+@interface TFNPullToRefreshControl : UIView
+- (BOOL)loading;
 @end
