@@ -219,6 +219,8 @@ static BOOL ZoneForcesWarningFor(id model) {
 static __thread __unsafe_unretained id ZoneWarningInUse;
 static __thread BOOL ZoneWarningUsed;
 static const void* ZoneOverlayKey = &ZoneOverlayKey;
+// On a photo view whose carousel last gave its items the place's label.
+static const void* ZoneCarouselKey = &ZoneCarouselKey;
 
 // X's own label, made here once for each kind (just sensitive, adult
 // content, violence, both); nil when X's label no longer works this way.
@@ -632,14 +634,25 @@ static void ScheduleJudgedOverlayReveal(HFSensitiveTweetBlurredInterstitialView*
 // account's "Display media that may contain sensitive content"
 // (display_sensitive_media) reads as off. X decides from it in the app
 // whether posts it flags show their media without a warning (status view
-// options in timelines and quotes, posts shared in chats, a sensitive
-// account's profile notice), so with it on, warnings never came back in a
-// place. The account's setting itself isn't changed.
+// options in timelines and quotes, posts shared in chats), so with it on,
+// warnings never came back in a place. The account's setting itself isn't
+// changed.
+//
+// X also decides from it whether a sensitive account's profile opens behind
+// its full-screen "This account may contain sensitive content, change your
+// settings" notice, which has no way past it but the setting. Places only
+// bring back the warnings over posts, so that decision reads the account's
+// own setting.
+static __thread BOOL ReadingProfileNoticeSetting;
+
 %hook TFSTwitterSettings
 
 - (BOOL)showSensitiveMedia {
     BOOL stored = %orig;
     AccountDisplaysSensitiveMedia = stored;
+    if (ReadingProfileNoticeSetting) {
+        return stored;
+    }
     return BHTSensitiveZones.shared.forcesWarnings ? NO : stored;
 }
 
@@ -674,6 +687,16 @@ static BOOL ProfileInterstitialIsSuppressedSensitive(id provider) {
     return ProfileInterstitialIsSuppressedSensitive(self) ? NO : %orig;
 }
 
+// Where X decides it: a sensitive kind of notice, the viewer not following
+// the account, and the account's setting off (see TFSTwitterSettings).
+- (BOOL)private_canInterstitialViewAppear {
+    BOOL wasReading = ReadingProfileNoticeSetting;
+    ReadingProfileNoticeSetting = YES;
+    BOOL appears = %orig;
+    ReadingProfileNoticeSetting = wasReading;
+    return appears;
+}
+
 %end
 
 // Whether warnings were off at the last change of place; -1 until known.
@@ -691,6 +714,29 @@ static NSHashTable<HFSensitiveTweetBlurredInterstitialView*>* SensitiveMediaOver
 }
 
 
+// X's line saying the author labeled the media, replaced by why a place
+// warns about it.
+static void ShowZoneExplanation(HFSensitiveTweetBlurredInterstitialView* overlay) {
+    UILabel* explanation = objectIvar(overlay, "$__lazy_storage_$_explanationLabel");
+    NSString* text = [[BHTBundle sharedBundle] localizedStringForKey:@"SENSITIVE_ZONES_OVERLAY_EXPLANATION"];
+    if ([explanation isKindOfClass:UILabel.class] && text.length > 0 && ![explanation.text isEqualToString:text]) {
+        explanation.text = text;
+    }
+}
+
+// An overlay over one item of a carousel given the place's label (see
+// T1StatusPhotoVideoForwardView below). Those are built in Swift, past the
+// view model hook, so they're found through the photo view they're in.
+static BOOL OverlayInZoneCarousel(UIView* overlay) {
+    Class photoViewClass = objc_getClass("T1StatusPhotoVideoForwardView");
+    for (UIView* view = overlay.superview; view && photoViewClass; view = view.superview) {
+        if ([view isKindOfClass:photoViewClass]) {
+            return objc_getAssociatedObject(view, ZoneCarouselKey) != nil;
+        }
+    }
+    return NO;
+}
+
 %hook HFSensitiveTweetBlurredInterstitialView
 
 - (void)didMoveToWindow {
@@ -707,6 +753,9 @@ static NSHashTable<HFSensitiveTweetBlurredInterstitialView*>* SensitiveMediaOver
 
 - (void)layoutSubviews {
     %orig;
+    if (OverlayInZoneCarousel(self)) {
+        ShowZoneExplanation(self);
+    }
     UpdateJudgedOverlayButton(self);
     BHTUpdateSensitiveOverlayDebug(self);
 }
@@ -714,10 +763,7 @@ static NSHashTable<HFSensitiveTweetBlurredInterstitialView*>* SensitiveMediaOver
 - (void)setViewModel:(id)viewModel {
     %orig;
     if (viewModel && objc_getAssociatedObject(viewModel, ZoneOverlayKey)) {
-        UILabel* explanation = objectIvar(self, "$__lazy_storage_$_explanationLabel");
-        if ([explanation isKindOfClass:UILabel.class]) {
-            explanation.text = [[BHTBundle sharedBundle] localizedStringForKey:@"SENSITIVE_ZONES_OVERLAY_EXPLANATION"];
-        }
+        ShowZoneExplanation(self);
     }
 }
 
@@ -744,10 +790,74 @@ static NSHashTable* SensitiveRevealedContentStores(void) {
     return stores;
 }
 
+// The field a media item keeps its label in (TFSTwitterEntityMedia's
+// sensitiveMediaWarning); NULL when X no longer keeps it that way.
+static Ivar MediaWarningIvar(void) {
+    static Ivar ivar;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        Class mediaClass = objc_getClass("TFSTwitterEntityMedia");
+        Ivar found = mediaClass ? class_getInstanceVariable(mediaClass, "sensitiveMediaWarning") : NULL;
+        const char* type = found ? ivar_getTypeEncoding(found) : NULL;
+        if (type && type[0] == '@') {
+            ivar = found;
+        }
+    });
+    return ivar;
+}
+
 // The photo view setting up a post X should warn about in a place: its
 // media without a label of its own read as labeled while it builds the
 // overlay.
 %hook T1StatusPhotoVideoForwardView
+
+// Several photos or videos side by side (the carousel) get an overlay over
+// each item, as X does for media it labeled itself, and X then hides the
+// single overlay over the whole view; without one per item, that single
+// overlay covered the middle and the items showed past its edges. The
+// carousel builds them in Swift from the label stored on each item, which
+// the reading hook below doesn't reach, so while it sets up, each item
+// without a label of its own holds the place's label in that field, and
+// gets its own value back right after.
+- (void)_t1_setupCarouselSensitiveOverlays {
+    id viewModel = BHTSafeObject(self, @selector(viewModel));
+    id warning = ZoneForcesWarningFor(viewModel) ? ZoneWarningFor(viewModel) : nil;
+    Ivar ivar = warning ? MediaWarningIvar() : NULL;
+    Class mediaClass = objc_getClass("TFSTwitterEntityMedia");
+    NSArray* media = ivar ? BHTSafeObject(viewModel, @selector(representedMediaEntities)) : nil;
+
+    NSMutableArray* lentItems = [NSMutableArray array];
+    NSPointerArray* ownValues =
+        [NSPointerArray pointerArrayWithOptions:NSPointerFunctionsOpaqueMemory | NSPointerFunctionsOpaquePersonality];
+    if ([media isKindOfClass:NSArray.class]) {
+        for (id item in media) {
+            if (!mediaClass || ![item isKindOfClass:mediaClass]) {
+                continue;
+            }
+            // Swift's own field, written as is: its value goes back exactly as
+            // it was, so what it holds is never retained or released here.
+            void** field = (void**)((uint8_t*)(__bridge void*)item + ivar_getOffset(ivar));
+            __unsafe_unretained id own = (__bridge id)*field;
+            if (own && BHTSafeBool(own, @selector(hasAnyWarning))) {
+                continue;
+            }
+            [lentItems addObject:item];
+            [ownValues addPointer:*field];
+            *field = (__bridge void*)warning;
+        }
+    }
+
+    @try {
+        %orig;
+    } @finally {
+        for (NSUInteger index = 0; index < lentItems.count; index++) {
+            void** field = (void**)((uint8_t*)(__bridge void*)lentItems[index] + ivar_getOffset(ivar));
+            *field = [ownValues pointerAtIndex:index];
+        }
+    }
+    objc_setAssociatedObject(self, ZoneCarouselKey, lentItems.count > 0 ? @YES : nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 - (void)setViewModel:(id)viewModel
                   options:(unsigned long long)options
