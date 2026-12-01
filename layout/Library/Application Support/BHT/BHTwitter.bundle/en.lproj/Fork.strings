@@ -44,6 +44,9 @@
 "SENSITIVE_ZONES_INVALID_COORDINATES" = "Couldn't read those coordinates.";
 "SENSITIVE_ZONES_NAME_TITLE" = "Name this place";
 "SENSITIVE_ZONES_NAME_PLACEHOLDER" = "e.g. Office";
+"SENSITIVE_ZONES_ENTERED_TOAST" = "In range of “%@”";
+"SENSITIVE_ZONES_ENTERED_TOAST_UNNAMED" = "In range of a place you registered";
+"SENSITIVE_ZONES_ENTERED_TOAST_DETAIL" = "Sensitive content warnings are shown here.";
 "SENSITIVE_ZONES_DEFAULT_NAME" = "Place %ld";
 "SENSITIVE_ZONES_UNNAMED" = "Unnamed place";
 "SENSITIVE_ZONES_RENAME" = "Rename";

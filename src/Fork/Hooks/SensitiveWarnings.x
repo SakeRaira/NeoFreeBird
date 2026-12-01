@@ -680,6 +680,59 @@ static void BHTApplySensitiveZoneChange(void) {
     }
 }
 
+// MARK: - Telling the viewer a place brought the warnings back
+
+// The place last announced, until the device is out of every place's range
+// again: a place is announced once as the device comes in range (or is in
+// range when the app starts), not every time the location is checked again.
+static NSString* AnnouncedPlace;
+
+// X's own in-app notification (the one for a sent post), with X's location
+// icon.
+static void ShowSensitiveZoneToast(NSString* place) {
+    Class toastClass = objc_getClass("TFNInformationToast");
+    Class toasterClass = objc_getClass("TFNToaster");
+    SEL initializer = @selector(initWithMessageText:detailText:iconName:);
+    if (!toastClass || !toasterClass || ![toastClass instancesRespondToSelector:initializer] ||
+        ![toasterClass respondsToSelector:@selector(defaultToaster)]) {
+        return;
+    }
+    BHTBundle* bundle = [BHTBundle sharedBundle];
+    NSString* message =
+        place.length > 0
+            ? [NSString stringWithFormat:[bundle localizedStringForKey:@"SENSITIVE_ZONES_ENTERED_TOAST"], place]
+            : [bundle localizedStringForKey:@"SENSITIVE_ZONES_ENTERED_TOAST_UNNAMED"];
+    NSString* detail = [bundle localizedStringForKey:@"SENSITIVE_ZONES_ENTERED_TOAST_DETAIL"];
+    id toast = ((id (*)(id, SEL, id, id, id))objc_msgSend)([toastClass alloc], initializer, message, detail,
+                                                           @"location_stroke");
+    id toaster = ((id (*)(id, SEL))objc_msgSend)(toasterClass, @selector(defaultToaster));
+    if (toast && [toaster respondsToSelector:@selector(pushToast:)]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(toaster, @selector(pushToast:), toast);
+    }
+}
+
+static void AnnounceSensitiveZoneEntry(void) {
+    BHTSensitiveZones* zones = BHTSensitiveZones.shared;
+    switch (zones.status) {
+        case BHTSensitiveZoneStatusInside: {
+            NSString* place = zones.insidePlaceName ?: @"";
+            if (AnnouncedPlace && [AnnouncedPlace isEqualToString:place]) {
+                return;
+            }
+            AnnouncedPlace = place;
+            ShowSensitiveZoneToast(place);
+            return;
+        }
+        // Still finding out where the device is: nothing changes yet.
+        case BHTSensitiveZoneStatusLocating:
+        case BHTSensitiveZoneStatusNeedsPermission:
+            return;
+        default:
+            AnnouncedPlace = nil;
+            return;
+    }
+}
+
 %ctor {
     %init;
 
@@ -688,6 +741,7 @@ static void BHTApplySensitiveZoneChange(void) {
                                                      queue:NSOperationQueue.mainQueue
                                                 usingBlock:^(NSNotification* notification) {
                                                     BHTApplySensitiveZoneChange();
+                                                    AnnounceSensitiveZoneEntry();
                                                 }];
 
     // Start watching registered places at launch, so the first timeline
