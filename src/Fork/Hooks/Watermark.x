@@ -58,6 +58,7 @@ static const void* KeepClearKey = &KeepClearKey;
 static const void* PortalSourceKey = &PortalSourceKey;
 static const void* ScreenPlateKey = &ScreenPlateKey;
 static const void* BarBackedKey = &BarBackedKey;
+static const void* SolidColorKey = &SolidColorKey;
 
 // Read on hot paths, so kept here instead of asking the settings.
 static BOOL WallpaperOn;
@@ -319,11 +320,46 @@ static CGColorRef SidebarHighlightReplacement(CALayer* layer, CGColorRef color) 
 
 %end
 
-// The color the view actually draws: its layer's. X answers `backgroundColor`
-// with the color it recorded for the view, which isn't what's drawn once the
-// view was made clear.
+// X's TFNSolidColorView (behind the profile's following/followers row, and
+// elsewhere) draws its `color` itself instead of having a background color,
+// so it's read and made clear through that color.
+static BOOL IsSolidColorView(UIView* view) {
+    static Class solidClass;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        solidClass = objc_getClass("TFNSolidColorView");
+    });
+    return solidClass && [view isKindOfClass:solidClass];
+}
+
+static UIColor* SolidColor(UIView* view) {
+    id color = BHTSafeObject(view, @selector(color));
+    return [color isKindOfClass:UIColor.class] ? color : nil;
+}
+
+// Set while the color is changed here, past the hook below.
+static BOOL SettingSolidColor;
+
+static void SetSolidColor(UIView* view, UIColor* color) {
+    if (![view respondsToSelector:@selector(setColor:)]) {
+        return;
+    }
+    SettingSolidColor = YES;
+    ((void (*)(id, SEL, id))objc_msgSend)(view, @selector(setColor:), color);
+    SettingSolidColor = NO;
+}
+
+// The color the view actually draws: its layer's (or a solid color view's
+// own). X answers `backgroundColor` with the color it recorded for the view,
+// which isn't what's drawn once the view was made clear.
 static UIColor* EffectiveBackgroundColor(UIView* view) {
     CGColorRef drawn = view.layer.backgroundColor;
+    if ((!drawn || CGColorGetAlpha(drawn) < 0.01) && IsSolidColorView(view)) {
+        UIColor* solid = SolidColor(view);
+        if (solid) {
+            return solid;
+        }
+    }
     return drawn ? [UIColor colorWithCGColor:drawn] : nil;
 }
 
@@ -338,6 +374,15 @@ static BOOL ClearThemeColor(UIView* view, CGFloat minAlpha) {
     UIColor* drawn = EffectiveBackgroundColor(view);
     if (!ColorMatchesTheme(drawn, view, minAlpha)) {
         return NO;
+    }
+    // A solid color view's own color, to put back.
+    CGColorRef layerColor = view.layer.backgroundColor;
+    if ((!layerColor || CGColorGetAlpha(layerColor) < 0.01) && IsSolidColorView(view)) {
+        objc_setAssociatedObject(view, SolidColorKey, drawn, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(view, KeepClearKey, @(Generation), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [WeakSet(&ClearedViewsStorage) addObject:view];
+        SetSolidColor(view, UIColor.clearColor);
+        return YES;
     }
     // What X set (a color that follows the theme), to put back; or the layer's
     // own color when X colors the layer directly.
@@ -460,9 +505,53 @@ static UIColor* TranslucentBlurTint(UIView* tint, UIColor* color, CGFloat alpha)
 
 %end
 
+// Every time X gives a solid color view its color, as for background
+// colors above: kept clear when made clear, otherwise noted when it's the
+// theme's background color and handled before the frame is drawn.
+%group SolidColorViews
+%hook TFNSolidColorView
+
+- (void)setColor:(UIColor*)color {
+    UIView* view = (UIView*)self;
+    if (WallpaperOn && !SettingSolidColor && color) {
+        CGFloat alpha = 0;
+        if (ThemeDistance(color, view, &alpha) < 0.03 && alpha >= 0.5) {
+            if (KeepsClear(view)) {
+                objc_setAssociatedObject(view, SolidColorKey, color, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                %orig(UIColor.clearColor);
+                return;
+            }
+            [WeakSet(&ThemedViewsStorage) addObject:view];
+            ThemedViewsPending = YES;
+        }
+    }
+    %orig;
+}
+
+- (void)didMoveToWindow {
+    %orig;
+    UIView* view = (UIView*)self;
+    if (WallpaperOn && view.window && !KeepsClear(view) && ColorMatchesTheme(SolidColor(view), view, 0.5)) {
+        [WeakSet(&ThemedViewsStorage) addObject:view];
+        ThemedViewsPending = YES;
+    }
+}
+
+%end
+%end
+
 static void RestoreClearedViews(void) {
     for (UIView* view in WeakSet(&ClearedViewsStorage).allObjects) {
         objc_setAssociatedObject(view, KeepClearKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        UIColor* solid = objc_getAssociatedObject(view, SolidColorKey);
+        if (solid) {
+            objc_setAssociatedObject(view, SolidColorKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            UIColor* current = SolidColor(view);
+            if (!current || CGColorGetAlpha(current.CGColor) < 0.01) {
+                SetSolidColor(view, solid);
+            }
+            continue;
+        }
         UIColor* original = objc_getAssociatedObject(view, OriginalBackgroundKey);
         // Judged by what's drawn: X may answer `backgroundColor` with the
         // color it recorded.
@@ -2758,6 +2847,9 @@ static void ProcessThemedViews(BOOL beforeDrawing) {
     }
     if (objc_getClass("TAEColorSettings")) {
         %init(PaletteChanges);
+    }
+    if (objc_getClass("TFNSolidColorView")) {
+        %init(SolidColorViews);
     }
     ReadWallpaperOptions();
 
