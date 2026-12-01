@@ -156,7 +156,7 @@ jobs:
             exit 1
           fi
           echo "::add-mask::$IPA_URL"
-          wget "$IPA_URL" --no-verbose -O main/packages/com.atebits.Tweetie2.ipa
+          wget -q "$IPA_URL" -O main/packages/com.atebits.Tweetie2.ipa  # NFB-FORK: quiet, so the redirected link isn't logged either
           unzip -q main/packages/com.atebits.Tweetie2.ipa -d main/tmp
           X_VERSION=$(grep -A 1 '<key>CFBundleShortVersionString</key>' main/tmp/Payload/Twitter.app/Info.plist |
             grep '<string>' | awk -F'[><]' '{print $3}')
