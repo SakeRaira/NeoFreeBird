@@ -186,7 +186,8 @@ static BOOL HiddenByOriginalJudgement(id model) {
 // gets X's possibly-sensitive warning. With the account's setting off, X's
 // own warnings already cover those and nothing changes.
 static BOOL AccountDisplaysSensitiveMedia;
-// Bumped when the place changes; a post's answer is kept until then.
+// Bumped when the place changes, and when X's logged-out answer about a post
+// comes (BHTLoggedOutCheck); a post's answer is kept until then.
 static NSUInteger ZoneMarkGeneration = 1;
 static const void* ZoneMarkKey = &ZoneMarkKey;
 
@@ -1042,6 +1043,16 @@ static void AnnounceSensitiveZoneEntry(void) {
                                                 usingBlock:^(NSNotification* notification) {
                                                     BHTApplySensitiveZoneChange();
                                                     AnnounceSensitiveZoneEntry();
+                                                }];
+
+    // A post X turns out to hide from logged-out viewers (BHTLoggedOutCheck)
+    // is warned about from the next time it's shown: each post's kept answer
+    // is worked out again.
+    [NSNotificationCenter.defaultCenter addObserverForName:BHTLoggedOutCheckDidFinishNotification
+                                                    object:nil
+                                                     queue:NSOperationQueue.mainQueue
+                                                usingBlock:^(NSNotification* notification) {
+                                                    ZoneMarkGeneration++;
                                                 }];
 
     // Start watching registered places at launch, so the first timeline

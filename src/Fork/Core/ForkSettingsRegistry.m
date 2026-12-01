@@ -203,6 +203,13 @@ static NSArray<NSDictionary*>* ForkSettingsInsertions(void) {
                     @"key": @"highlight_sensitive_tweets",
                     @"default": @YES,
                     @"type": @"toggle"
+                },
+                // Posts X hides from logged-out viewers count as sensitive
+                // for the highlight and the places (BHTLoggedOutCheck).
+                @{
+                    @"key": @"sensitive_logged_out_check",
+                    @"default": @YES,
+                    @"type": @"toggle"
                 }
             ]
         },

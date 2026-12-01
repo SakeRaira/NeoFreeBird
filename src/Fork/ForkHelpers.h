@@ -8,6 +8,7 @@
 
 #import <Foundation/Foundation.h>
 #import "Fork/Core/BHTNGWords.h"
+#import "Fork/Core/BHTLoggedOutCheck.h"
 #import "Fork/Core/BHTSensitiveZones.h"
 
 // Live restyling of sensitive tweet highlights (SensitiveHighlight.x)

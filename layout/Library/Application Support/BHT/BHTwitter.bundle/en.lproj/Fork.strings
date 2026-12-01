@@ -21,6 +21,8 @@
 "HIGHLIGHT_SENSITIVE_TWEETS_DETAIL" = "Tints Tweets marked as possibly sensitive, and Tweets by accounts X marks as sensitive, by the kind of content: pink for adult content, purple for graphic violence, orange for other, red when unspecified.";
 "SENSITIVE_BY_ORIGINAL_POST_TITLE" = "Judge retweets by the original post";
 "SENSITIVE_BY_ORIGINAL_POST_DETAIL" = "A retweet only gets a sensitive content warning when the post it shares is marked sensitive (by itself, its author or the author's account), not because the account that retweeted it is.";
+"SENSITIVE_LOGGED_OUT_CHECK_TITLE" = "Also check what logged-out people see";
+"SENSITIVE_LOGGED_OUT_CHECK_DETAIL" = "For a post with photos or videos that carries no sensitive mark, asks X once whether it shows the post to people who aren't logged in, and treats the ones it hides as sensitive, for the highlight and the registered places. The answer is kept on the device. Nothing about your account is sent with the question.";
 "HIGHLIGHT_SENSITIVE_TWEETS_DEBUG_TITLE" = "Debug sensitive Tweet highlight";
 "HIGHLIGHT_SENSITIVE_TWEETS_DEBUG_DETAIL" = "Shows a strip on the left edge of each Tweet: red for sensitive, green for not sensitive, yellow when the Tweet couldn't be inspected. Blurred media also shows what the retweet judgement saw.";
 "BUILD_INFO_TITLE" = "Build date";

@@ -432,14 +432,62 @@ static BOOL ViewModelAuthorIsMarked(id viewModel) {
     return marked;
 }
 
-// Flags of the post a view model shows, its author's sensitive account
-// included: an account X marks as sensitive has its media warned about as a
-// whole (on the web, and in the app for viewers who don't display sensitive
-// media), while for a viewer who does, its posts may come with no mark of
-// their own.
+// The model of the post a view model shows (for a retweet, its original).
+static id ShownPostModel(id viewModel) {
+    NSArray* objects = ObjectsLinkedFrom(viewModel);
+    id original = RetweetedOriginal(objects);
+    for (id object in original ? ObjectsLinkedFrom(original) : objects) {
+        if (IsPostModel(object)) {
+            return object;
+        }
+    }
+    return nil;
+}
+
+static BOOL PostHasMedia(id post) {
+    NSArray* media = ObjectForSelectorIfResponds(post, @selector(representedMediaEntities));
+    if ([media isKindOfClass:NSArray.class] && media.count > 0) {
+        return YES;
+    }
+    id entities = ObjectForSelectorIfResponds(post, @selector(entities));
+    NSArray* entityMedia = ObjectForSelectorIfResponds(entities, @selector(media));
+    return [entityMedia isKindOfClass:NSArray.class] && entityMedia.count > 0;
+}
+
+// What X shows people who aren't logged in of the post a view model shows
+// (BHTLoggedOutCheck), for a post with photos or videos by an account that
+// isn't protected (whose posts no logged-out viewer sees anyway). Unknown
+// for any other post.
+static BHTLoggedOutVerdict LoggedOutVerdictForViewModel(id viewModel, BOOL startLookup) {
+    if (!viewModel) {
+        return BHTLoggedOutVerdictUnknown;
+    }
+    BOOL wasReading = BHTReadingRawSensitivity;
+    BHTReadingRawSensitivity = YES;
+    id post = ShownPostModel(viewModel);
+    long long statusID = BHTSafeLongLong(post, @selector(statusID));
+    id author = ObjectForSelectorIfResponds(post, @selector(fromUser));
+    BOOL eligible = statusID > 0 && PostHasMedia(post) && !BoolForSelectorIfResponds(author, @selector(protectedUser));
+    BHTReadingRawSensitivity = wasReading;
+    return eligible ? [BHTLoggedOutCheck verdictForStatusID:statusID startLookup:startLookup]
+                    : BHTLoggedOutVerdictUnknown;
+}
+
+// Flags of the post a view model shows, with two marks X doesn't put on
+// the post itself for a viewer who displays sensitive media:
+// - its author's sensitive account: an account X marks as sensitive has its
+//   media warned about as a whole (on the web, and in the app for viewers
+//   who don't display sensitive media), while its posts may come with no
+//   mark of their own;
+// - X hiding the post from logged-out viewers: posts X labels itself (adult
+//   content, for instance) come with no mark at all, looked up once each
+//   (BHTLoggedOutCheck, only for posts with photos or videos and nothing
+//   else to go on).
 static BHTSensitiveFlags FlagsWithAuthorForViewModel(id viewModel) {
     BHTSensitiveFlags flags = FlagsForViewModel(viewModel);
-    if (!(flags & BHTSensitiveFlagged) && ViewModelAuthorIsMarked(viewModel)) {
+    if (!(flags & BHTSensitiveFlagged) &&
+        (ViewModelAuthorIsMarked(viewModel) ||
+         LoggedOutVerdictForViewModel(viewModel, YES) == BHTLoggedOutVerdictHidden)) {
         flags |= BHTSensitiveFlagged;
     }
     return flags;
@@ -469,8 +517,9 @@ void BHTViewModelSensitiveKinds(id viewModel, BOOL* adult, BOOL* violence) {
 // For "Judge retweets by the original post" (SensitiveWarnings.x): the post
 // a view model shows is a retweet, found the way the highlight finds it, and
 // the retweeted original carries no mark of its own (its flags, its media's
-// labels, a warning over its media that's its own, its author's account).
-// Read as X says it.
+// labels, a warning over its media that's its own, its author's account, X
+// hiding it from logged-out viewers when that's already known). Read as X
+// says it.
 BOOL BHTViewModelShowsRetweetOfUnflaggedPost(id viewModel) {
     if (!viewModel) {
         return NO;
@@ -492,6 +541,11 @@ BOOL BHTViewModelShowsRetweetOfUnflaggedPost(id viewModel) {
         }
     }
     BHTReadingRawSensitivity = wasReading;
+    // Only an answer already there: this runs for retweets whatever the
+    // highlight and the places do, so it never starts a lookup itself.
+    if (clean && LoggedOutVerdictForViewModel(viewModel, NO) == BHTLoggedOutVerdictHidden) {
+        clean = NO;
+    }
     return clean;
 }
 
@@ -663,11 +717,16 @@ static NSString* CellDebugSummary(id viewModel) {
                          : -1;
     BOOL tombstone = ObjectForSelectorIfResponds(post, @selector(outerTombstoneRichText)) != nil ||
                      ObjectForSelectorIfResponds(post, @selector(innerTombstoneRichText)) != nil;
+    // lo: what X shows logged-out viewers (H hidden, V shown, ? being
+    // looked up, - not looked up or not a post that is).
+    static NSString* const loggedOutMarks[] = {@"-", @"?", @"V", @"H"};
+    BHTLoggedOutVerdict loggedOut = LoggedOutVerdictForViewModel(viewModel, NO);
     NSString* summary = [NSString
-        stringWithFormat:@"%@ps=%d fa=%d int=%d/%d tomb=%d type=%lld\nt=%@", original ? @"RT " : @"",
+        stringWithFormat:@"%@ps=%d fa=%d int=%d/%d tomb=%d type=%lld lo=%@\nt=%@", original ? @"RT " : @"",
                          BoolForSelectorIfResponds(post, @selector(isPossiblySensitive)),
                          BoolForSelectorIfResponds(post, @selector(hasSensitiveMediaWarningsFlaggedByAuthor)),
                          InterstitialIsPresent(interstitial), interstitial != nil, tombstone, type,
+                         loggedOut >= 0 && loggedOut <= BHTLoggedOutVerdictHidden ? loggedOutMarks[loggedOut] : @"-",
                          ShortRichText(ObjectForSelectorIfResponds(interstitial, @selector(title)))];
     BHTReadingRawSensitivity = wasReading;
     return post ? summary : [NSString stringWithFormat:@"no post (%@)", NSStringFromClass([viewModel class])];
@@ -834,3 +893,27 @@ void applySensitiveHighlightSetting(void) {
 }
 
 %end
+
+// Cells laid out before X's logged-out answer came are restyled once it
+// does; answers arriving together restyle them once.
+static BOOL HighlightRefreshScheduled;
+
+%ctor {
+    %init;
+
+    [NSNotificationCenter.defaultCenter addObserverForName:BHTLoggedOutCheckDidFinishNotification
+                                                    object:nil
+                                                     queue:NSOperationQueue.mainQueue
+                                                usingBlock:^(NSNotification* notification) {
+                                                    if (HighlightRefreshScheduled) {
+                                                        return;
+                                                    }
+                                                    HighlightRefreshScheduled = YES;
+                                                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                                                                 (int64_t)(0.3 * NSEC_PER_SEC)),
+                                                                   dispatch_get_main_queue(), ^{
+                                                                       HighlightRefreshScheduled = NO;
+                                                                       applySensitiveHighlightSetting();
+                                                                   });
+                                                }];
+}
