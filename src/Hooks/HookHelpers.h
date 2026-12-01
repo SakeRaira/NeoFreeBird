@@ -13,8 +13,6 @@
 #import <string.h>
 #import "Core/BHTBundle.h"
 #import "Core/BHTManager.h"
-#import "Fork/Core/BHTNGWords.h"
-#import "Fork/Core/BHTSensitiveZones.h"
 #import "Core/BHTSettings.h"
 #import "Core/BHTTerminology.h"
 #import "CustomTabBar/CustomTabBarUtility.h"
@@ -53,14 +51,6 @@ void MarkEmptiedModuleChrome(NSArray* items, NSMutableIndexSet* removed);
 // Live square-avatar restyling (Avatars.x)
 void applySquareAvatarsSetting(void);
 
-// Live restyling of sensitive tweet highlights (SensitiveHighlight.x)
-void applySensitiveHighlightSetting(void);
-
-// Reset period used to keep For You topic snoozes and filters on: ten years,
-// long enough never to elapse while minutes * 60 still fits in 32 bits for
-// any code that narrows it (FeatureSwitches, TimelineFilters.x).
-static const NSInteger BHTTimelineFilterNeverResetMinutes = 10 * 365 * 24 * 60;
-
 NSString* formatNumberWithSuffix(long long number);
 
 bool NFBLiquidGlassEnabled(void);
@@ -75,14 +65,6 @@ void applyHideCustomTimelinesSetting(void);
 // gates (FeatureSwitches.x)
 BOOL panelIsGenuinelyAvailable(long long panelID);
 
-// Panels always kept out of the side drawer, and a fresh drawer snapshot
-// after the sidebar editor changes something (FeatureSwitches)
-BOOL BHTSidebarPanelIsForcedHidden(long long panelID);
-void applySidebarItemsSetting(void);
-
-// Live For You tab hiding when the setting is toggled (HomeBars/HideForYouTab.x)
-void applyHideForYouTabSetting(void);
-
 // Web session and posting helpers.
 #import "WebCreateTweet/WebCreateTweet.h"
 
@@ -94,24 +76,4 @@ id objectIvar(id object, const char* name);
 
 id ObjectForSelector(id object, SEL selector);
 
-// Zero-argument getters called only when the receiver really implements them
-// (not forwarded) with the expected return type, for probing X's view models,
-// whose shapes vary between classes and versions. nil / NO / 0 otherwise.
-id BHTSafeObject(id object, SEL selector);
-BOOL BHTSafeBool(id object, SEL selector);
-long long BHTSafeLongLong(id object, SEL selector);
-NSString* BHTSafeString(id object, SEL selector);
-
-// Set while the sensitive highlight reads what X itself says about a post:
-// the warning hooks then answer as X would, warnings hidden or not.
-extern __thread BOOL BHTReadingRawSensitivity;
-
-// An account's profileInterstitialType that is X's sensitive-media warning,
-// decided the way X's own profile decides it
-// (-[T1ProfileDisplayInterstitialedUserContentProvider
-// private_isSensitiveMediaInterstitialType:]). Ordinary accounts have a
-// value too (0 only when none was received), so non-zero says nothing.
-
-static inline BOOL BHTIsSensitiveMediaInterstitialType(long long type) {
-    return (type & ~1LL) == 4;
-}
+#import "Fork/ForkHelpers.h"  // NFB-FORK: the fork's shared helpers

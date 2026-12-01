@@ -19,6 +19,7 @@
 @property (nonatomic) BOOL hideBlockedRetweets;
 @property (nonatomic) BOOL hideAITweets;
 @property (nonatomic) BOOL hidePaidTweets;
+// NFB-FORK: NG words and followed replies (Timeline.x, Timeline.m).
 @property (nonatomic) BOOL hideNGWords;
 // Replies to other people, on the home timeline only.
 @property (nonatomic) BOOL hideReplies;
