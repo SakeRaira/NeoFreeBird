@@ -11,8 +11,8 @@
 #import "Headers/Helpers.h"
 #import "Headers/TWHeaders.h"
 #import "Settings/ModernSettingsCells.h"
-#import "Settings/Pages/SidebarItemsViewController.h"
-#import "Core/BHTWatermark.h"
+#import "Fork/Settings/SidebarItemsViewController.h"
+#import "Fork/Core/BHTWatermark.h"
 
 extern void BHTDimSettingDidChange(BOOL enabled);
 

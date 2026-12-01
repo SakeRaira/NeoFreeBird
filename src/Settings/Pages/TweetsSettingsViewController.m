@@ -10,11 +10,11 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <dlfcn.h>
 #import "Core/BHTBundle.h"
-#import "Core/BHTSensitiveZones.h"
+#import "Fork/Core/BHTSensitiveZones.h"
 #import "Core/BHTSettings.h"
 #import "Headers/TWHeaders.h"
 #import "Settings/ModernSettingsCells.h"
-#import "Settings/Pages/SensitiveZonesViewController.h"
+#import "Fork/Settings/SensitiveZonesViewController.h"
 
 extern void applySensitiveHighlightSetting(void);
 

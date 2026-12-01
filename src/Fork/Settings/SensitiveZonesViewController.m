@@ -3,9 +3,9 @@
 //  NeoFreeBird
 //
 
-#import "Settings/Pages/SensitiveZonesViewController.h"
+#import "Fork/Settings/SensitiveZonesViewController.h"
 #import "Core/BHTBundle.h"
-#import "Core/BHTSensitiveZones.h"
+#import "Fork/Core/BHTSensitiveZones.h"
 #import "Headers/TWHeaders.h"
 #import "Settings/ModernSettingsCells.h"
 #import "ThemeColor/Palette.h"

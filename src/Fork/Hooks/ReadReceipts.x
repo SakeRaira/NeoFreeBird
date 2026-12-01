@@ -8,7 +8,7 @@
 
 #import <mach-o/dyld.h>
 #import <string.h>
-#import "../HookHelpers.h"
+#import "Hooks/HookHelpers.h"
 
 // MARK: - No read receipts
 

@@ -3,9 +3,9 @@
 //  NeoFreeBird
 //
 
-#import "Settings/Pages/SidebarItemsViewController.h"
+#import "Fork/Settings/SidebarItemsViewController.h"
 #import "Core/BHTBundle.h"
-#import "Core/BHTSidebarItems.h"
+#import "Fork/Core/BHTSidebarItems.h"
 #import "Headers/TWHeaders.h"
 #import "Settings/ModernSettingsCells.h"
 #import "ThemeColor/Palette.h"

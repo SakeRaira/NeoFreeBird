@@ -10,7 +10,7 @@
 //  changes apply after a restart.
 //
 
-#import "HookHelpers.h"
+#import "Hooks/HookHelpers.h"
 
 static BOOL LightweightOption(NSString* key) {
     return [BHTSettings boolForKey:key];

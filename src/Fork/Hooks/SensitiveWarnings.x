@@ -7,7 +7,7 @@
 //  (BHTSensitiveZones) bringing them back or taking them away live.
 //
 
-#import "FeatureSwitches.h"
+#import "Hooks/FeatureSwitches/FeatureSwitches.h"
 
 // Timelines in 12.45 show the post through other view models (a Swift
 // adapter, URT timeline items, translated posts), each answering these

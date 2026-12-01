@@ -6,9 +6,9 @@
 //  listing them to the sidebar's History.
 //
 
-#import "HookHelpers.h"
-#import "Core/BHTTweetLog.h"
-#import "Settings/Pages/TweetLogViewController.h"
+#import "Hooks/HookHelpers.h"
+#import "Fork/Core/BHTTweetLog.h"
+#import "Fork/Settings/TweetLogViewController.h"
 
 // MARK: - Recording
 

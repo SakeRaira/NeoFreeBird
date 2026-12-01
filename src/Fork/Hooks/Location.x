@@ -16,7 +16,7 @@
 //  changing mid-session could break, so changes apply after a restart.
 //
 
-#import "HookHelpers.h"
+#import "Hooks/HookHelpers.h"
 
 static BOOL XLocationBlocked;
 

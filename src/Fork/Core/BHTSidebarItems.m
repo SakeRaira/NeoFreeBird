@@ -3,7 +3,7 @@
 //  NeoFreeBird
 //
 
-#import "Core/BHTSidebarItems.h"
+#import "Fork/Core/BHTSidebarItems.h"
 #import "Core/BHTSettings.h"
 #import <objc/message.h>
 #import <objc/runtime.h>

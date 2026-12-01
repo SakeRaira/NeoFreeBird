@@ -3,7 +3,7 @@
 //  NeoFreeBird
 //
 
-#import "Core/BHTWatermark.h"
+#import "Fork/Core/BHTWatermark.h"
 #import "Core/BHTBundle.h"
 #import "Core/BHTSettings.h"
 

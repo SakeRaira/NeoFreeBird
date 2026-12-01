@@ -3,7 +3,7 @@
 //  NeoFreeBird
 //
 
-#import "Core/BHTSensitiveZones.h"
+#import "Fork/Core/BHTSensitiveZones.h"
 #import <UIKit/UIKit.h>
 #import "Core/BHTBundle.h"
 #import "Core/BHTSettings.h"

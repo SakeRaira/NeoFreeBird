@@ -1,6 +1,6 @@
 #import "FeatureSwitches.h"
 #import "FeatureSwitchRules.h"
-#import "Core/BHTSidebarItems.h"
+#import "Fork/Core/BHTSidebarItems.h"
 
 @interface BHTFeatureSwitchRule ()
 @property (nonatomic, copy, readwrite) NSSet<NSString*>* keys;

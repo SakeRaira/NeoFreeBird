@@ -21,7 +21,7 @@
 //  filter from an NSTimer, so it can't be hooked itself.
 //
 
-#import "HookHelpers.h"
+#import "Hooks/HookHelpers.h"
 
 static BOOL KeepTimelineFilters(void) {
     return [BHTSettings boolForKey:@"keep_timeline_filters"];

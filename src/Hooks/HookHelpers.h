@@ -13,8 +13,8 @@
 #import <string.h>
 #import "Core/BHTBundle.h"
 #import "Core/BHTManager.h"
-#import "Core/BHTNGWords.h"
-#import "Core/BHTSensitiveZones.h"
+#import "Fork/Core/BHTNGWords.h"
+#import "Fork/Core/BHTSensitiveZones.h"
 #import "Core/BHTSettings.h"
 #import "Core/BHTTerminology.h"
 #import "CustomTabBar/CustomTabBarUtility.h"

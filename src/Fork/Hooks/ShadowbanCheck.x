@@ -23,7 +23,7 @@
 //
 
 #import <WebKit/WebKit.h>
-#import "../HookHelpers.h"
+#import "Hooks/HookHelpers.h"
 
 static NSString* const kShadowbanCheckerURL = @"https://x-shadowban-checker.fia-s.com/";
 static const void* ShadowbanCheckItemKey = &ShadowbanCheckItemKey;

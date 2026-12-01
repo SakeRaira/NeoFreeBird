@@ -34,8 +34,8 @@
 //
 
 #import <QuartzCore/QuartzCore.h>
-#import "HookHelpers.h"
-#import "Core/BHTWatermark.h"
+#import "Hooks/HookHelpers.h"
+#import "Fork/Core/BHTWatermark.h"
 
 static const void* OriginalBackgroundKey = &OriginalBackgroundKey;
 static const void* LayerBackgroundKey = &LayerBackgroundKey;

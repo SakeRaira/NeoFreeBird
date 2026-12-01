@@ -3,7 +3,7 @@
 //  NeoFreeBird
 //
 
-#import "Core/BHTNGWords.h"
+#import "Fork/Core/BHTNGWords.h"
 #import "Core/BHTBundle.h"
 
 NSString* const BHTNGWordsEnabledKey = @"ng_words_enabled";

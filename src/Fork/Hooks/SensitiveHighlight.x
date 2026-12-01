@@ -8,7 +8,7 @@
 //
 
 #import <QuartzCore/QuartzCore.h>
-#import "HookHelpers.h"
+#import "Hooks/HookHelpers.h"
 
 static NSString* const kHighlightSensitiveTweetsKey = @"highlight_sensitive_tweets";
 static NSString* const kHighlightSensitiveTweetsDebugKey = @"highlight_sensitive_tweets_debug";

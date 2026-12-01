@@ -3,7 +3,7 @@
 //  NeoFreeBird
 //
 
-#import "FeatureSwitches.h"
+#import "Hooks/FeatureSwitches/FeatureSwitches.h"
 
 // MARK: - Grok modifications of posted media
 

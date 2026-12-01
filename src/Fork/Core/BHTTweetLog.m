@@ -3,7 +3,7 @@
 //  NeoFreeBird
 //
 
-#import "Core/BHTTweetLog.h"
+#import "Fork/Core/BHTTweetLog.h"
 #import <UIKit/UIKit.h>
 
 NSNotificationName const BHTTweetLogDidChangeNotification = @"BHTTweetLogDidChangeNotification";

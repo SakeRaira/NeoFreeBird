@@ -3,9 +3,9 @@
 //  NeoFreeBird
 //
 
-#import "Settings/Pages/NGWordsViewController.h"
+#import "Fork/Settings/NGWordsViewController.h"
 #import "Core/BHTBundle.h"
-#import "Core/BHTNGWords.h"
+#import "Fork/Core/BHTNGWords.h"
 #import "Headers/TWHeaders.h"
 #import "Settings/ModernSettingsCells.h"
 #import "ThemeColor/Palette.h"

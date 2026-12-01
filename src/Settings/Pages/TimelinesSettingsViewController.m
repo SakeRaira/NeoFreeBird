@@ -7,10 +7,10 @@
 
 #import "Settings/Pages/TimelinesSettingsViewController.h"
 #import "Core/BHTBundle.h"
-#import "Core/BHTTweetLog.h"
+#import "Fork/Core/BHTTweetLog.h"
 #import "Headers/TWHeaders.h"
 #import "Settings/ModernSettingsCells.h"
-#import "Settings/Pages/NGWordsViewController.h"
+#import "Fork/Settings/NGWordsViewController.h"
 
 extern void applyHideCustomTimelinesSetting(void);
 extern void applyHideForYouTabSetting(void);

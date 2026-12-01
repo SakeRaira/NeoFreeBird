@@ -4,7 +4,7 @@
 //
 
 #import <string.h>
-#import "../HookHelpers.h"
+#import "Hooks/HookHelpers.h"
 
 // MARK: - Hide the For You tab
 

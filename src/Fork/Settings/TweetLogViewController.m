@@ -3,13 +3,13 @@
 //  NeoFreeBird
 //
 
-#import "Settings/Pages/TweetLogViewController.h"
+#import "Fork/Settings/TweetLogViewController.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import "Core/BHTBundle.h"
 #import "Core/BHTManager.h"
-#import "Core/BHTNGWords.h"
-#import "Core/BHTTweetLog.h"
+#import "Fork/Core/BHTNGWords.h"
+#import "Fork/Core/BHTTweetLog.h"
 #import "ThemeColor/Palette.h"
 
 static NSString* L(NSString* key) {
