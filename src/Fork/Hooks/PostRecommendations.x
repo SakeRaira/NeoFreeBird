@@ -3,13 +3,16 @@
 //  NeoFreeBird (fork)
 //
 //  "Hide recommended posts under a post": below a post's replies, X lists
-//  more posts like a timeline ("Discover more"). The server sends them as a
-//  module of the post's conversation timeline, entries with IDs starting
-//  "tweetdetailrelatedtweets". Upstream drops those entries when the
-//  conversation's sections are set (Timeline.m), but they still showed:
-//  conversations now also update their items another way. They're taken
-//  out of X's response here instead, before the app reads it, the way
-//  upstream drops "Videos for you" (Timeline.x).
+//  more posts like a timeline. Two ways:
+//  - The post page's "infinite timeline": the app loads a For You feed
+//    under its own "Recommended / More posts from X" header. That's a
+//    feature switch, turned off with the setting (ForkFeatureSwitchRules.m).
+//  - "Discover more": the server sends posts as a module of the post's
+//    conversation timeline, entries with IDs starting
+//    "tweetdetailrelatedtweets". Upstream drops those entries when the
+//    conversation's sections are set (Timeline.m); they're also taken out of
+//    X's response here, before the app reads it, the way upstream drops
+//    "Videos for you" (Timeline.x), in case they come some other way.
 //
 
 #import "Hooks/HookHelpers.h"

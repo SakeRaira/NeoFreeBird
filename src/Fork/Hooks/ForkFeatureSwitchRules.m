@@ -46,5 +46,14 @@ NSArray<BHTFeatureSwitchRule*>* BHTForkFeatureSwitchRules(void) {
             @"ios_home_timeline_external_status_injections_from_notifications_enabled",
         ],
                          @NO),
+
+        // The post page's "infinite timeline": below the replies, X loads a
+        // For You feed under a "Recommended / More posts from X" header
+        // (TwitterURT's URTTimelineContinuation). Off with "Hide recommended
+        // posts under a post" (PostRecommendations.x).
+        BHTSettingSwitches(@[
+            @"ios_tweet_detail_infinite_timeline_enabled",
+        ],
+                           @"hide_post_recommendations", @NO, nil),
     ];
 }
