@@ -60,7 +60,7 @@ concurrency:
 jobs:
   build:
     name: Build Tweak
-    runs-on: macos-15-intel
+    runs-on: macos-15-intel  # NFB-FORK (upstream: macos-latest)
     permissions:
       contents: write
 
@@ -166,7 +166,7 @@ jobs:
       - name: Build Package
         run: |
           cd ${{ github.workspace }}/main
-          # The bundled subprojects (FLEX, CallessKit) name their own SDK; they
+          # NFB-FORK: the bundled subprojects (FLEX, CallessKit) name their own SDK; they
           # build with the same one as the tweak.
           for makefile in Makefile deps/flex/Makefile deps/CallessKit/Makefile; do
             if [ -f "$makefile" ]; then
@@ -178,7 +178,7 @@ jobs:
           THEOS: ${{ github.workspace }}/theos
           BUILD_DIR: ${{ github.workspace }}/ffmpeg-build
 
-      # scar (Assets.car rebranding) has no release build for Intel Macs at the
+      # NFB-FORK: scar (Assets.car rebranding) has no release build for Intel Macs at the
       # pinned version, so it's built from that same version's source there.
       - name: Build scar for Intel runners
         if: runner.arch == 'X64' && (inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'trollstore') && (inputs.twitter_branding || inputs.resource_pack_url != '')
