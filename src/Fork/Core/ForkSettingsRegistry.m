@@ -66,6 +66,16 @@ static NSArray<NSDictionary*>* ForkSettingsInsertions(void) {
         },
         @{
             @"page": @"timelines",
+            @"after": @"hide_videos_for_you",
+            @"settings": @[
+                // The posts X lists below a post's replies
+                // (PostRecommendations.x).
+                @{@"key": @"hide_post_recommendations",
+                  @"default": @YES}
+            ]
+        },
+        @{
+            @"page": @"timelines",
             @"after": @"hide_custom_timelines",
             @"settings": @[
                 @{@"key": @"hide_for_you_tab",

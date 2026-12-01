@@ -100,6 +100,8 @@
 "HIDE_FOR_YOU_TAB_DETAIL" = "ホームのタブから「おすすめ」を消し、代わりに「フォロー中」を開きます。非表示の間、ホームのタブはスワイプではなくタップで切り替えます。";
 "HIDE_FOLLOWED_REPLIES_TITLE" = "ホームで返信を非表示";
 "HIDE_FOLLOWED_REPLIES_DETAIL" = "フォロー中のアカウントがほかの人に送った返信など、ほかの人宛ての返信を、一緒に表示される元の投稿ごとホームのタイムラインから非表示にします。スレッド（自分自身への返信）、あなたの返信、リツイートはそのまま表示されます。";
+"HIDE_POST_RECOMMENDATIONS_TITLE" = "投稿の下のおすすめを非表示";
+"HIDE_POST_RECOMMENDATIONS_DETAIL" = "投稿を開いたときに、返信の下にタイムラインのように並ぶおすすめの投稿を表示しません。";
 "NG_WORDS_TITLE" = "NGワード";
 "NG_WORDS_SUMMARY_FORMAT" = "%ld 件";
 "NG_WORDS_ENABLED_TITLE" = "NGワードを含むツイートを非表示";

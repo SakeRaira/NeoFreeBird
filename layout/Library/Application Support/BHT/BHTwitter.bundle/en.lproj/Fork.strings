@@ -100,6 +100,8 @@
 "HIDE_FOR_YOU_TAB_DETAIL" = "Takes For You off the Home tabs and opens Following instead. While it's hidden, Home tabs switch by tapping, not by swiping.";
 "HIDE_FOLLOWED_REPLIES_TITLE" = "Hide replies on Home";
 "HIDE_FOLLOWED_REPLIES_DETAIL" = "Hides replies to other people from the Home timeline, such as the ones accounts you follow send, together with the posts shown above them. Threads, your own replies and retweets stay.";
+"HIDE_POST_RECOMMENDATIONS_TITLE" = "Hide recommended posts under a post";
+"HIDE_POST_RECOMMENDATIONS_DETAIL" = "When you open a post, the posts X recommends below its replies, listed like a timeline, aren't shown.";
 "NG_WORDS_TITLE" = "NG words";
 "NG_WORDS_SUMMARY_FORMAT" = "%ld words";
 "NG_WORDS_ENABLED_TITLE" = "Hide Tweets with NG words";
